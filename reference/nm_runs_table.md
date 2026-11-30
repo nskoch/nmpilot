@@ -104,7 +104,7 @@ if (requireNamespace("flextable", quietly = TRUE) &&
   f <- file.path(tempdir(), "runs_summary.docx")
   nm_runs_table(ex, parents = c(run2 = "run1"), output_file = f, overwrite = TRUE)
 }
-#> Word file written: /tmp/Rtmp4BwTni/runs_summary.docx
+#> Word file written: /tmp/RtmpR1TsUF/runs_summary.docx
 #> Summary of 2 run(s)
 #>  Run  Parent OFV      dOFV (parent) dOFV (best) N par AIC     BIC    
 #>  run1        -1147.34               76.69       8     -1131.3 -1097.0
@@ -112,6 +112,6 @@ if (requireNamespace("flextable", quietly = TRUE) &&
 #>  Covariance Max shrinkage (%) RSE > 50% (%)
 #>  COMPLETED  14.7              0.0          
 #>  COMPLETED  14.4              0.0          
-#> Word file: /tmp/Rtmp4BwTni/runs_summary.docx 
+#> Word file: /tmp/RtmpR1TsUF/runs_summary.docx 
 # }
 ```
