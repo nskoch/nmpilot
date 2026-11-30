@@ -1,5 +1,22 @@
 # nmpilot (development version)
 
+* Runs in parallel (`n_cores > 1`) under Windows: the launcher batch of each
+  run is now called as `.\<run>_nmpilot.bat`. Called by its bare name, it was
+  never started when the environment variable
+  `NoDefaultCurrentDirectoryInExePath` is set (cmd then ignores the current
+  directory), and `nm_run()`, `nm_profile()`, `nm_jackknife()`,
+  `nm_bootstrap()`, `nm_vpc_ctl()` and `nm_suggest_run()` waited
+  indefinitely. Found while running the Vuong/Clarke pilot study.
+
+* `nm_compare()`, tests on iOFV (Vuong, Clarke): when a run has several
+  `$ESTIMATION` steps, its `.phi` file holds one table per step, each starting
+  with "TABLE NO.". Only the first table was read (for example FOCE-I iOFV
+  when FOCE-I is followed by IMP with `EONLY=1`), and the tests did not use the
+  likelihood of the last step. The iOFV are now read from the last table of
+  the `.phi`. When that table holds only SAEMOBJ (SAEM without an IMP step),
+  a warning says that it is not a marginal likelihood and that an IMP step with
+  `EONLY=1` should be added. Found while running the Vuong/Clarke pilot study.
+
 * New `nm_runs_table()` (action 8): summary table of all the runs of a
   project, one row per run with its description (`$PROBLEM`), its parent run
   (read in the control stream as in `nm_model_diagram()`, or given with

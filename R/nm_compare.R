@@ -425,7 +425,7 @@ plot.nm_compare <- function(x, type = "all", n_band = 200L, ...) {
 
   obs <- .nm_cmp_read_table(info$sdtab)
   phi <- if (!is.null(info$phi) && file.exists(info$phi)) {
-    .nm_cmp_read_table(info$phi)
+    .nm_cmp_read_phi(info$phi)
   } else NULL
   ofv <- if (!is.null(info$lst) && file.exists(info$lst)) {
     .nm_cmp_extract_ofv(info$lst)
@@ -473,6 +473,34 @@ plot.nm_compare <- function(x, type = "all", n_band = 200L, ...) {
   skip  <- if (grepl("^TABLE NO", first)) 1L else 0L
   utils::read.table(file, skip = skip, header = TRUE,
                     stringsAsFactors = FALSE, check.names = FALSE)
+}
+
+#' Read a `.phi` file: last table when several $ESTIMATION steps
+#'
+#' NONMEM writes one table per estimation step (e.g. FOCE-I then IMP
+#' EONLY=1). The iOFV of the last step are used, as for the OFV read in the
+#' `.lst`. After SAEM the objective column is `SAEMOBJ`, which is not a
+#' marginal likelihood: it is not used as iOFV and a warning is issued.
+#' @keywords internal
+#' @noRd
+.nm_cmp_read_phi <- function(file) {
+  lines <- readLines(file, warn = FALSE)
+  starts <- grep("^TABLE NO\\.", lines)
+  if (length(starts) > 1L) {
+    lines <- lines[(starts[length(starts)] + 1L):length(lines)]
+  } else if (length(starts) == 1L) {
+    lines <- lines[-seq_len(starts)]
+  }
+  phi <- utils::read.table(text = lines, header = TRUE,
+                           stringsAsFactors = FALSE, check.names = FALSE)
+  attr(phi, "n_tables") <- max(1L, length(starts))
+  if (!"OBJ" %in% names(phi) && "SAEMOBJ" %in% names(phi)) {
+    rlang::warn(paste0(
+      basename(file), ": the last table holds SAEMOBJ, which is not a ",
+      "marginal likelihood; no iOFV tests. Add an IMP step with EONLY=1 ",
+      "after SAEM."))
+  }
+  phi
 }
 
 #' Extract final OFV from a `.lst` file

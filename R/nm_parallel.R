@@ -94,8 +94,12 @@ nm_cores <- function(verbose = TRUE) {
                  sprintf("> %s echo %%ERRORLEVEL%%", basename(done))),
                script)
     old <- setwd(run_dir); on.exit(setwd(old), add = TRUE)
-    system2("cmd.exe", args = c("/c", basename(script)), wait = FALSE,
-            stdout = log, stderr = paste0(run_name, "_nmpilot.err"))
+    # ".\" prefix: when the environment variable
+    # NoDefaultCurrentDirectoryInExePath is set, cmd does not look for a bare
+    # file name in the current directory; the batch was then never started and
+    # R waited for its .nmpilot_done file indefinitely.
+    system2("cmd.exe", args = c("/c", paste0(".\\", basename(script))),
+            wait = FALSE, stdout = log, stderr = paste0(run_name, "_nmpilot.err"))
   } else {
     .nm_check_nmfe_exec(nmfe_path)
     script <- file.path(run_dir, paste0(run_name, "_nmpilot.sh"))
