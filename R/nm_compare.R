@@ -34,6 +34,30 @@
 #' @param n_boot Number of subject resamples for the bootstrap of the delta
 #'   iOFV.
 #' @param seed Seed of the bootstrap.
+#' @param clarke_corrected Corrected Clarke test of Brück, Fermanian and Min
+#'   (2023), which accounts for the estimation of the parameters: `FALSE`
+#'   (default), `"analytic"` (or `TRUE`), `"bootstrap"`, or
+#'   `c("analytic", "bootstrap")`. `"analytic"` launches NONMEM runs with
+#'   `MAXEVAL=0` at perturbed parameter values (`1 + 4k + k(k-1)/2` runs per
+#'   model, `k` estimated parameters); `"bootstrap"` refits both models on
+#'   `clarke_options$n_boot` resamples of the subjects. Both need
+#'   `nmfe_path`, the control streams and the `.ext` files of both runs.
+#' @param nmfe_path Path to the nmfe launcher (only with `clarke_corrected`).
+#' @param clarke_ctl Control streams of the two runs (length 2), when they are
+#'   not `<run>.ctl` or `<run>.mod` next to the outputs.
+#' @param clarke_options List of settings of the corrected test: `work_dir`
+#'   (directory of the `MAXEVAL=0` runs, without spaces; default: a folder
+#'   `clarke_<run1>_vs_<run2>` next to the run directories; finished runs are
+#'   reused, so an interrupted computation resumes), `n_cores` (parallel runs,
+#'   default 1), `rel_step` (relative step of the gradients, default 0.005),
+#'   `rel_step_H` (relative step of the Hessian, default 0.02), `bw_mult`
+#'   (kernel bandwidth as a multiple of Silverman's rule, default 0.5),
+#'   `verbose` (default `TRUE`); for the bootstrap: `n_boot` (number of
+#'   resamples, default 500), `seed` (default 2026), `boot_dir` (directory of
+#'   the refits; default `clarke_boot_<run1>_vs_<run2>` next to the run
+#'   directories), `sep` (field separator of the data files, default `","`),
+#'   `accept_rounding` (keep refits ending with rounding errors, default
+#'   `TRUE`) and `keep_runs` (keep the refit directories, default `FALSE`).
 #'
 #' @details
 #' **Tests on the individual contributions.** With `d_i = (iOFV_1,i -
@@ -45,6 +69,37 @@
 #' to non-nested models fitted to the same data; the subjects are the
 #' independent units. The individual contributions are those of the
 #' estimation method (FOCE: the iOFV of the `.phi` file).
+#'
+#' **Corrected Clarke test.** When the parameters are estimated, the signs of
+#' the `d_i` are not independent and the binomial p-value of Clarke's test is
+#' anti-conservative. With `clarke_corrected = TRUE`, the variance of the
+#' count is estimated as in Brück, Fermanian and Min (2023, Corollary 4.2):
+#' gradients of each subject's iOFV and the Hessian of the total OFV are
+#' obtained by finite differences from NONMEM runs with `MAXEVAL=0` (first
+#' `$ESTIMATION` method of each control stream: FO, FOCE or Laplace), and the
+#' derivative of `P(d > 0)` with respect to the parameters by a Gaussian
+#' kernel. The `d_i` themselves are those of the other tests (last table of
+#' the `.phi` files, e.g. IMP with `EONLY=1`). The correction requires regular
+#' models: if the numerical Hessian of a run is not positive definite (lag
+#' time, zero-order input, estimate on a bound, local optimum), the test is
+#' not computed and a warning is issued. Only THETA and diagonal OMEGA and
+#' SIGMA are supported (no BLOCK, SAME, $PRIOR or $MSFI). The checks are
+#' returned in `tests$clarke_corrected$details` (positive definiteness,
+#' smallest/largest eigenvalue ratio, ratio of the numerical Hessian to
+#' twice the inverse of NONMEM's covariance matrix `MATRIX=R`, close to 1 for
+#' a regular model).
+#'
+#' **Bootstrap of Clarke's count.** With `clarke_corrected = "bootstrap"`, the
+#' subjects are resampled with replacement (same draw for both runs, new IDs
+#' 1 to N) and both runs are refitted from their final estimates with their
+#' own `$ESTIMATION` records. The variance of the count is estimated as
+#' `sum((B* - B)^2) / (N M)` over the `M` resamples in which both refits ended
+#' with a successful minimisation (or rounding errors) of the first
+#' estimation step (Brück et al. 2023, Section 6); a percentile p-value is
+#' also given. Each resample is written to `boot_counts.csv` in `boot_dir` as
+#' soon as it is complete, so that an interrupted computation resumes. The
+#' bootstrap applies to irregular models too, but it inherits their local
+#' minima: report the number of resamples kept.
 #'
 #' **Bootstrap.** The subjects are resampled with their delta iOFV, without
 #' re-estimation: the distribution measures how much the difference depends
@@ -62,6 +117,10 @@
 #' Clarke KA. A simple distribution-free test for nonnested model selection.
 #' Political Analysis 2007;15:347-63.
 #'
+#' Brück F, Fermanian JD, Min A. A corrected Clarke test for model selection
+#' and beyond. Journal of Econometrics 2023;235:105-132.
+#' doi:10.1016/j.jeconom.2021.12.013
+#'
 #' @return An object of class `nm_compare`, a list with:
 #'   \describe{
 #'     \item{`data_obs`}{Observation-level paired data.frame with `_1`/`_2`
@@ -75,7 +134,11 @@
 #'     \item{`meta`}{Labels, global OFV, numbers of parameters, sample sizes,
 #'       dataset compatibility check.}
 #'     \item{`tests`}{Vuong, Clarke (and LRT) tests, subject bootstrap and
-#'       influence (`NULL` without `.phi` files).}
+#'       influence (`NULL` without `.phi` files); with `clarke_corrected`,
+#'       rows "Clarke (corrected)" (analytic) and "Clarke (bootstrap)" in
+#'       `tests$table`, with the ratio of the corrected to the binomial
+#'       variance in `var_ratio`, and the details in
+#'       `tests$clarke_corrected` and `tests$clarke_bootstrap`.}
 #'     \item{`parameters`}{Estimates, SE, RSE and shrinkage of the two runs
 #'       matched by parameter name, with their ratio.}
 #'     \item{`etas`}{Paired EBEs of the ETAs present in both runs.}
@@ -106,7 +169,9 @@ nm_compare <- function(run1, run2,
                        join_keys = c("ID", "TIME"),
                        n_par = NULL, nested = FALSE,
                        covariates = NULL, data = NULL,
-                       n_boot = 2000L, seed = 2026L) {
+                       n_boot = 2000L, seed = 2026L,
+                       clarke_corrected = FALSE, nmfe_path = NULL,
+                       clarke_ctl = NULL, clarke_options = list()) {
 
   stopifnot(length(labels) == 2L, is.character(join_keys))
 
@@ -164,6 +229,17 @@ nm_compare <- function(run1, run2,
   }
   tests <- if (all(c("iOFV_1", "iOFV_2") %in% names(data_subj)))
     .nm_cmp_tests(data_subj, n_par, ofv, nrow(data_obs), nested, n_boot, seed, labels) else NULL
+  cc_method <- if (isTRUE(clarke_corrected)) "analytic" else if (isFALSE(clarke_corrected) ||
+                  is.null(clarke_corrected)) character(0) else clarke_corrected
+  if (length(cc_method)) {
+    if (!is.character(cc_method) || !all(cc_method %in% c("analytic", "bootstrap")))
+      stop('clarke_corrected must be FALSE, TRUE, "analytic", "bootstrap" or both.', call. = FALSE)
+    if (is.null(tests))
+      stop("clarke_corrected needs the .phi files of both runs (iOFV).", call. = FALSE)
+    tests <- .nm_cmp_add_clarke_corrected(tests, data_subj, n_par, labels, c(run1, run2),
+                                          nmfe_path, clarke_ctl,
+                                          c(clarke_options, list(.method = cc_method)))
+  }
   parameters <- .nm_cmp_params(i1$params, i2$params)
   etas <- .nm_cmp_etas(d1$phi, d2$phi, i1$params, i2$params)
   cov_tests <- cov_obj <- NULL
@@ -200,6 +276,52 @@ nm_compare <- function(run1, run2,
 }
 
 
+#' Add the corrected Clarke test to the test table
+#' @keywords internal
+#' @noRd
+.nm_cmp_add_clarke_corrected <- function(tests, data_subj, n_par, labels, runs, nmfe_path,
+                                         clarke_ctl, opt) {
+  method <- opt$.method
+  ok <- is.finite(data_subj$iOFV_1) & is.finite(data_subj$iOFV_2)
+  ids <- data_subj$ID[ok]
+  d <- (data_subj$iOFV_1[ok] - data_subj$iOFV_2[ok]) / 2
+  N <- length(d); dk <- n_par[2] - n_par[1]
+  corr <- c(none = 0, AIC = dk, BIC = dk * log(N) / 2)
+  if (!is.finite(dk)) corr <- corr["none"]
+  g <- function(name, default) if (is.null(opt[[name]])) default else opt[[name]]
+  tab <- tests$table
+  for (col in c("var_ratio", "n_resamples", "p_percentile")) if (!col %in% names(tab)) tab[[col]] <- NA_real_
+  fav <- function(ct) ifelse(is.na(ct$p), "-", ifelse(ct$p >= 0.05, "none (p >= 0.05)",
+                             ifelse(ct$statistic > N / 2, labels[2], labels[1])))
+  add_rows <- function(tab, ct, what) {
+    ct$favours <- fav(ct)
+    ct$statistic_is <- sprintf("subjects favouring %s (of %d), %s variance", labels[2], N, what)
+    for (col in setdiff(names(tab), names(ct))) ct[[col]] <- NA
+    rbind(tab, ct[, names(tab)])
+  }
+  if ("analytic" %in% method) {
+    cc <- .nm_cc_compute(runs, ids, d, corr, labels, nmfe_path, ctl = clarke_ctl,
+                         work_dir = g("work_dir", NULL), n_cores = g("n_cores", 1L),
+                         rel_step = g("rel_step", 0.005), rel_step_H = g("rel_step_H", 0.02),
+                         bw_mult = g("bw_mult", 0.5), verbose = g("verbose", TRUE))
+    tab <- add_rows(tab, cc$table, "corrected (analytic)")
+    tests$clarke_corrected <- cc
+  }
+  if ("bootstrap" %in% method) {
+    bt <- .nm_cc_boot(runs, d, corr, labels, nmfe_path, ctl = clarke_ctl,
+                      work_dir = g("boot_dir", NULL), n_boot = g("n_boot", 500L),
+                      seed = g("seed", 2026L), n_cores = g("n_cores", 1L), sep = g("sep", ","),
+                      accept_rounding = g("accept_rounding", TRUE), keep_runs = g("keep_runs", FALSE),
+                      verbose = g("verbose", TRUE))
+    tab <- add_rows(tab, bt$table, "bootstrap")
+    tests$clarke_bootstrap <- bt
+  }
+  rownames(tab) <- NULL
+  tests$table <- tab
+  tests
+}
+
+
 # -----------------------------------------------------------------------------
 # Print method
 # -----------------------------------------------------------------------------
@@ -230,6 +352,19 @@ print.nm_compare <- function(x, ...) {
     tt <- x$tests$table
     tt$p <- format.pval(tt$p, digits = 3)
     print(tt[, c("test", "correction", "statistic", "p", "favours")], row.names = FALSE)
+    cc <- x$tests$clarke_corrected
+    if (!is.null(cc)) {
+      dd <- cc$details
+      cat(sprintf("Corrected Clarke: Hessian positive definite %s; ratio to NONMEM R matrix %s\n",
+                  paste(sprintf("%s %s", dd$run, ifelse(dd$hessian_pd, "yes", "NO")), collapse = ", "),
+                  paste(sprintf("%s %s", dd$run, ifelse(is.finite(dd$ratio_to_nonmem_R),
+                                                         sprintf("%.3f", dd$ratio_to_nonmem_R), "NA")),
+                        collapse = ", ")))
+    }
+    bt <- x$tests$clarke_bootstrap
+    if (!is.null(bt))
+      cat(sprintf("Bootstrap of Clarke: %d of %d resamples kept (both refits accepted)\n",
+                  sum(bt$counts$accepted), bt$n_boot))
     b <- x$tests$bootstrap
     cat(sprintf("\nSubject bootstrap (%d, no refit): dOFV 95%% CI [%.1f; %.1f], P(%s better) = %.3f\n",
                 b$n_boot, b$ci[1], b$ci[3], x$meta$labels[2], b$p_run2_better))
