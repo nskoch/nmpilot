@@ -2,6 +2,43 @@
 
 ## nmpilot (development version)
 
+- [`nm_compare()`](https://nskoch.github.io/nmpilot/reference/nm_compare.md):
+  new argument `clarke_corrected` (with `nmfe_path`, `clarke_ctl` and
+  `clarke_options`) to add the corrected Clarke test of Brück, Fermanian
+  and Min (2023), by an analytic estimator
+  (`clarke_corrected = "analytic"` or `TRUE`) or by a bootstrap with
+  re-estimation (`"bootstrap"`), or both. With estimated parameters, the
+  signs of the individual log-likelihood ratios are dependent and the
+  binomial p-value of Clarke’s test is anti-conservative (about 10%
+  instead of 5% under its null hypothesis in the Vuong/Clarke simulation
+  study). The variance of the count is estimated from the gradients of
+  each subject’s iOFV and the Hessian of the total OFV, computed by
+  finite differences from NONMEM runs with `MAXEVAL=0`
+  (`1 + 4k + k(k-1)/2` runs per model, in parallel with
+  `clarke_options$n_cores`, resumed after an interruption), and a kernel
+  estimate of the derivative of `P(d > 0)`. New rows “Clarke
+  (corrected)” in `tests$table`, with the ratio of the corrected to the
+  binomial variance in `var_ratio`, and checks in
+  `tests$clarke_corrected$details` (positive definite Hessian, ratio to
+  NONMEM’s R matrix). The correction requires regular models: when the
+  numerical Hessian of a run is not positive definite (lag time,
+  zero-order input, estimate on a bound), the test is not computed and a
+  warning says why. THETA and diagonal OMEGA/SIGMA only (no BLOCK, SAME,
+  `$PRIOR` or `$MSFI`); first `$ESTIMATION` FO, FOCE or Laplace. Default
+  `FALSE`: results of
+  [`nm_compare()`](https://nskoch.github.io/nmpilot/reference/nm_compare.md)
+  are unchanged otherwise. The bootstrap resamples the subjects (same
+  draw for both runs, new IDs), refits both runs from their final
+  estimates with their own `$ESTIMATION` records
+  (`clarke_options$n_boot` resamples, default 500), keeps the resamples
+  in which both refits end with a successful minimisation or rounding
+  errors, and adds rows “Clarke (bootstrap)” with the variance ratio,
+  the number of resamples kept and a percentile p-value. Each resample
+  is written to `boot_counts.csv` as soon as it is complete (resume
+  after an interruption) and its refits are deleted unless
+  `keep_runs = TRUE`. It also applies to irregular models, but inherits
+  their local minima.
+
 - Runs in parallel (`n_cores > 1`) under Windows: the launcher batch of
   each run is now called as `.\<run>_nmpilot.bat`. Called by its bare
   name, it was never started when the environment variable
