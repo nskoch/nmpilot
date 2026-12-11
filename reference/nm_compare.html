@@ -13,7 +13,7 @@ subjects drive the OFV difference."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">nmpilot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -150,8 +150,9 @@ not <code>&lt;run&gt;.ctl</code> or <code>&lt;run&gt;.mod</code> next to the out
 <dt id="arg-clarke-options">clarke_options<a class="anchor" aria-label="anchor" href="#arg-clarke-options"></a></dt>
 <dd><p>List of settings of the corrected test: <code>work_dir</code>
 (directory of the <code>MAXEVAL=0</code> runs, without spaces; default: a folder
-<code>clarke_&lt;run1&gt;_vs_&lt;run2&gt;</code> next to the run directories; finished runs are
-reused, so an interrupted computation resumes), <code>n_cores</code> (parallel runs,
+<code>clarke_&lt;run1&gt;_vs_&lt;run2&gt;</code> next to the run directories; each run is in its
+own <code>&lt;name&gt;.reg</code> subdirectory; finished runs are reused, so an interrupted
+computation resumes), <code>n_cores</code> (parallel runs,
 default 1), <code>rel_step</code> (relative step of the gradients, default 0.005),
 <code>rel_step_H</code> (relative step of the Hessian, default 0.02), <code>bw_mult</code>
 (kernel bandwidth as a multiple of Silverman's rule, default 0.5),
