@@ -1,4 +1,4 @@
-# nmpilot (development version)
+# nmpilot 0.9.1
 
 * `nm_compare()`: new argument `clarke_corrected` (with `nmfe_path`,
   `clarke_ctl` and `clarke_options`) to add the corrected Clarke test of
@@ -30,6 +30,9 @@
   written to `boot_counts.csv` as soon as it is complete (resume after an
   interruption) and its refits are deleted unless `keep_runs = TRUE`. It also
   applies to irregular models, but inherits their local minima.
+  The `MAXEVAL=0` runs of the analytic test are written in `<name>.reg`
+  subdirectories of `clarke_options$work_dir` (Wings for NONMEM convention),
+  so that they are recognised as run directories.
 
 * Runs in parallel (`n_cores > 1`) under Windows: the launcher batch of each
   run is now called as `.\<run>_nmpilot.bat`. Called by its bare name, it was

@@ -71,8 +71,9 @@ not \verb{<run>.ctl} or \verb{<run>.mod} next to the outputs.}
 
 \item{clarke_options}{List of settings of the corrected test: \code{work_dir}
 (directory of the \code{MAXEVAL=0} runs, without spaces; default: a folder
-\verb{clarke_<run1>_vs_<run2>} next to the run directories; finished runs are
-reused, so an interrupted computation resumes), \code{n_cores} (parallel runs,
+\verb{clarke_<run1>_vs_<run2>} next to the run directories; each run is in its
+own \verb{<name>.reg} subdirectory; finished runs are reused, so an interrupted
+computation resumes), \code{n_cores} (parallel runs,
 default 1), \code{rel_step} (relative step of the gradients, default 0.005),
 \code{rel_step_H} (relative step of the Hessian, default 0.02), \code{bw_mult}
 (kernel bandwidth as a multiple of Silverman's rule, default 0.5),

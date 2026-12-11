@@ -47,8 +47,9 @@
 #'   not `<run>.ctl` or `<run>.mod` next to the outputs.
 #' @param clarke_options List of settings of the corrected test: `work_dir`
 #'   (directory of the `MAXEVAL=0` runs, without spaces; default: a folder
-#'   `clarke_<run1>_vs_<run2>` next to the run directories; finished runs are
-#'   reused, so an interrupted computation resumes), `n_cores` (parallel runs,
+#'   `clarke_<run1>_vs_<run2>` next to the run directories; each run is in its
+#'   own `<name>.reg` subdirectory; finished runs are reused, so an interrupted
+#'   computation resumes), `n_cores` (parallel runs,
 #'   default 1), `rel_step` (relative step of the gradients, default 0.005),
 #'   `rel_step_H` (relative step of the Hessian, default 0.02), `bw_mult`
 #'   (kernel bandwidth as a multiple of Silverman's rule, default 0.5),

@@ -191,9 +191,10 @@
   list(ctl = normalizePath(ctl, winslash = "/"), ext = normalizePath(ext, winslash = "/"), base = base)
 }
 
-# iOFV (ID, OBJ) of a finished MAXEVAL=0 run, NULL if missing
-.nm_cc_phi <- function(dir, name) {
-  f <- file.path(dir, name, paste0(name, ".phi"))
+# iOFV (ID, OBJ) of a finished MAXEVAL=0 run, NULL if missing; the run is in
+# dir/sub (sub = "<name>.reg" for the MAXEVAL=0 runs of the analytic test)
+.nm_cc_phi <- function(dir, name, sub = name) {
+  f <- file.path(dir, sub, paste0(name, ".phi"))
   if (!file.exists(f) || file.size(f) == 0) return(NULL)
   x <- tryCatch(suppressWarnings(.nm_cmp_read_phi(f)), error = function(e) NULL)
   if (is.null(x) || !all(c("ID", "OBJ") %in% names(x))) return(NULL)
@@ -201,8 +202,8 @@
 }
 
 # Read the R matrix check: 2 x inverse of the covariance matrix (MATRIX=R) of the base run
-.nm_cc_R_from_cov <- function(dir, name, par) {
-  f <- file.path(dir, name, paste0(name, ".cov"))
+.nm_cc_R_from_cov <- function(dir, name, par, sub = name) {
+  f <- file.path(dir, sub, paste0(name, ".cov"))
   if (!file.exists(f)) return(NULL)
   m <- tryCatch(.nm_cmp_read_phi(f), error = function(e) NULL)
   if (is.null(m) || !"NAME" %in% names(m)) return(NULL)
@@ -264,9 +265,11 @@
     nm[[m]] <- est
   }
 
+  # each MAXEVAL=0 run in its own <name>.reg directory (WFN convention)
+  reg <- function(x) paste0(x, ".reg")
   prep <- function(job, slot = 1L) {
-    rdir <- file.path(work_dir, job$name)
-    if (!is.null(.nm_cc_phi(work_dir, job$name))) return(NULL)      # resume
+    rdir <- file.path(work_dir, reg(job$name))
+    if (!is.null(.nm_cc_phi(work_dir, job$name, reg(job$name)))) return(NULL)      # resume
     dir.create(rdir, showWarnings = FALSE)
     writeLines(job$ctl, file.path(rdir, paste0(job$name, ".ctl")))
     list(dir = rdir, name = job$name)
@@ -284,7 +287,7 @@
   for (m in 1:2) {
     pre <- sprintf("r%d", m); k <- length(P[[m]])
     get <- function(x) {
-      ph <- .nm_cc_phi(work_dir, paste0(pre, x))
+      ph <- .nm_cc_phi(work_dir, paste0(pre, x), reg(paste0(pre, x)))
       if (is.null(ph)) stop("MAXEVAL=0 run ", pre, x, " failed or has no .phi (see ", work_dir, ").",
                             call. = FALSE)
       v <- ph$OBJ[match(ids, ph$ID)]
@@ -300,7 +303,7 @@
     if (k > 1L) for (i in seq_len(k - 1L)) for (j in (i + 1L):k) fpp[i, j] <- sum(get(sprintf("_x%d_%d", i, j)))
     Hn <- .nm_cc_hessian(sum(base), fp, fm, fpp, hH[[m]])
     gp <- matrix(gp, ncol = k); gm <- matrix(gm, ncol = k)
-    R_nm <- .nm_cc_R_from_cov(work_dir, paste0(pre, "_0"), nm[[m]])
+    R_nm <- .nm_cc_R_from_cov(work_dir, paste0(pre, "_0"), nm[[m]], reg(paste0(pre, "_0")))
     chk[[m]] <- data.frame(run = labels[m], n_par = k, hessian_pd = Hn$pd,
                            min_eig_ratio = Hn$min_eig_ratio,
                            ratio_to_nonmem_R = if (is.null(R_nm)) NA_real_ else stats::median(diag(Hn$H) / diag(R_nm)),
