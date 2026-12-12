@@ -1,5 +1,7 @@
 # Changelog
 
+## nmpilot (development version)
+
 ## nmpilot 0.9.1
 
 - [`nm_compare()`](https://nskoch.github.io/nmpilot/reference/nm_compare.md):
