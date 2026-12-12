@@ -1,3 +1,5 @@
+# nmpilot (development version)
+
 # nmpilot 0.9.1
 
 * `nm_compare()`: new argument `clarke_corrected` (with `nmfe_path`,

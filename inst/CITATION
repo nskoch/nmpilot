@@ -7,9 +7,11 @@ bibentry(
   year    = "2026",
   note    = paste("R package version", meta$Version),
   url     = "https://github.com/nskoch/nmpilot",
+  doi     = "10.5281/zenodo.24244339",
   textVersion = paste0(
     "Simon N (2026). nmpilot: R Tools for Direct NONMEM Workflow Automation. ",
-    "R package version ", meta$Version, ". https://github.com/nskoch/nmpilot"
+    "R package version ", meta$Version, ". https://github.com/nskoch/nmpilot. ",
+    "doi:10.5281/zenodo.24244339"
   )
 )
 
