@@ -82,6 +82,7 @@ path in the copied control stream.</p>
 <span>  run_subdir <span class="op">=</span> <span class="st">".reg"</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  n_cores <span class="op">=</span> <span class="fl">1L</span>,</span>
+<span>  clean <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -153,6 +154,21 @@ the same folder (<code>run_subdir = ""</code>) are always run one after the othe
 If R is interrupted, the runs already started go on in the background.</p></dd>
 
 
+<dt id="arg-clean">clean<a class="anchor" aria-label="anchor" href="#arg-clean"></a></dt>
+<dd><p>Logical. If <code>TRUE</code> (default), the NONMEM work files are
+removed from the run directory once the run has finished, for estimation,
+evaluation and simulation runs alike: NM-TRAN intermediate files (<code>FCON</code>,
+<code>FDATA</code>, <code>FREPORT</code>, <code>FSUBS</code>...), Fortran compilation and link files, the
+compiled executable (<code>nonmem.exe</code>) and the <code>temp_dir</code> folder. The results
+are kept (<code>.ctl</code>, <code>.lst</code>, <code>.ext</code>, <code>.phi</code>, <code>.cov</code>, <code>.cor</code>, <code>.coi</code>, <code>.shk</code>,
+<code>.grd</code>, <code>.xml</code>, <code>.cpu</code>, <code>$TABLE</code> files, MSF files, <code>INTER</code>, <code>PRDERR</code>).
+A run that did not finish (NM-TRAN error, compilation error, crash,
+interruption: no final status or no closing lines in the <code>.lst</code>) is left
+untouched, so that its files can be inspected. A finished run is cleaned
+whatever the outcome of its minimization. <code>FALSE</code> keeps every file.
+Runs skipped because already terminated are not cleaned.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Former argument names, accepted with a warning until version
 1.0: <code>ctl_files</code> (now <code>ctl</code>).</p></dd>
@@ -201,6 +217,9 @@ run, <code>$SIMULATION ONLYSIM</code>, finished; <code>ofv</code> and <code>min_
 <dt>cov_status</dt>
 <dd><p>Detailed covariance step status: <code>"successful"</code>,
 <code>"aborted"</code>, <code>"not_requested"</code>, or <code>"unknown"</code>.</p></dd>
+
+<dt>cleaned</dt>
+<dd><p>Logical: were the NONMEM work files removed (see <code>clean</code>)?</p></dd>
 
 
 </dl></div>

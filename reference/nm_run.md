@@ -24,6 +24,7 @@ nm_run(
   run_subdir = ".reg",
   verbose = TRUE,
   n_cores = 1L,
+  clean = TRUE,
   ...
 )
 ```
@@ -95,6 +96,22 @@ nm_run(
   folder (`run_subdir = ""`) are always run one after the other. If R is
   interrupted, the runs already started go on in the background.
 
+- clean:
+
+  Logical. If `TRUE` (default), the NONMEM work files are removed from
+  the run directory once the run has finished, for estimation,
+  evaluation and simulation runs alike: NM-TRAN intermediate files
+  (`FCON`, `FDATA`, `FREPORT`, `FSUBS`...), Fortran compilation and link
+  files, the compiled executable (`nonmem.exe`) and the `temp_dir`
+  folder. The results are kept (`.ctl`, `.lst`, `.ext`, `.phi`, `.cov`,
+  `.cor`, `.coi`, `.shk`, `.grd`, `.xml`, `.cpu`, `$TABLE` files, MSF
+  files, `INTER`, `PRDERR`). A run that did not finish (NM-TRAN error,
+  compilation error, crash, interruption: no final status or no closing
+  lines in the `.lst`) is left untouched, so that its files can be
+  inspected. A finished run is cleaned whatever the outcome of its
+  minimization. `FALSE` keeps every file. Runs skipped because already
+  terminated are not cleaned.
+
 - ...:
 
   Former argument names, accepted with a warning until version 1.0:
@@ -156,6 +173,10 @@ summary), with one row per run and the following columns:
 
   Detailed covariance step status: `"successful"`, `"aborted"`,
   `"not_requested"`, or `"unknown"`.
+
+- cleaned:
+
+  Logical: were the NONMEM work files removed (see `clean`)?
 
 ## Details
 
