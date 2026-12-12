@@ -239,8 +239,58 @@
   invisible(ctl_file)
 }
 
+# Internal helper: did NONMEM go to the end of the run? TRUE when the .lst
+# exists, has no NM-TRAN error, reports a final status (estimation step,
+# whatever its outcome, evaluation or simulation) and ends with the closing
+# lines of NONMEM/nmfe (#CPUT or Stop Time). A run interrupted or crashed
+# (compilation, NONMEM error, R or machine stopped) is not finished.
+.nm_run_finished <- function(lst_file) {
+  if (!file.exists(lst_file)) return(FALSE)
+  st <- .nm_lst_status(lst_file)
+  if (is.na(st$minimization_status) || st$minimization_status == "nmtran_error")
+    return(FALSE)
+  any(grepl("^\\s*(#CPUT:|Stop Time:)", .nm_read_lst_lines(lst_file)))
+}
+
+# NONMEM work files: NM-TRAN intermediate files, Fortran compilation and link
+# files, compiled executable (nonmem.exe on Windows, nonmem on Linux/macOS)
+# and parallel work files (WK_*), plus the temp_dir compilation folder.
+# Matched on the whole file name, case ignored. Results (.lst, .ext, .phi,
+# .cov, .cor, .coi, .shk, .grd, .xml, .cpu, $TABLE files, MSF files, INTER,
+# PRDERR, <run>_nmpilot.log) never match.
+.nm_work_files_pattern <- paste0(
+  "^(FCON|FDATA|FDATA\\.csv|FMSG|FORIG|FREPL|FREPORT|FSIZES|FSTREAM|FLIB",
+  "|FSUBS|FSUBS2|FSUBS\\.o|FSUBS\\.f90|FSUBS_MU\\.f90|PRSIZES\\.f90",
+  "|GFCOMPILE\\.BAT|compile\\.lnk|LINK\\.LNK|linkc\\.lnk|nmpathlist\\.txt",
+  "|nmprd4p\\.mod|trash\\.tmp|nonmem\\.exe|nonmem|WK_.*)$")
+
+# Internal helper: remove the NONMEM work files of a run directory. Returns
+# the number of files and folders removed.
+.nm_clean_work_files <- function(run_dir) {
+  f <- list.files(run_dir, all.files = TRUE, no.. = TRUE)
+  f <- f[grepl(.nm_work_files_pattern, f, ignore.case = TRUE) |
+           tolower(f) == "temp_dir"]
+  f <- f[!(tolower(f) != "temp_dir" & dir.exists(file.path(run_dir, f)))]
+  if (length(f)) unlink(file.path(run_dir, f), recursive = TRUE, force = TRUE)
+  length(f)
+}
+
+# Internal helper: clean a run directory when asked and when the run finished;
+# returns the value of the `cleaned` column of the log.
+.nm_run_clean <- function(clean, lst_file, reg_dir, verbose) {
+  if (!clean) return(FALSE)
+  if (!.nm_run_finished(lst_file)) {
+    if (verbose) message("    Run not finished: work files kept in ", reg_dir)
+    return(FALSE)
+  }
+  n <- .nm_clean_work_files(reg_dir)
+  if (verbose && n) message("    Cleaned: ", n, " NONMEM work file(s) removed")
+  TRUE
+}
+
 # Internal helper: build one log row
-.nm_run_log_row <- function(run_name, reg_dir, action, exit_status, lst_file) {
+.nm_run_log_row <- function(run_name, reg_dir, action, exit_status, lst_file,
+                            cleaned = FALSE) {
   ofv        <- .nm_lst_ofv(lst_file)
   status_tbl <- .nm_lst_status(lst_file)
 
@@ -256,6 +306,7 @@
     cov_ok              = status_tbl$cov_ok,
     run_ok              = status_tbl$run_ok,
     cov_status          = status_tbl$cov_status,
+    cleaned             = cleaned,
     stringsAsFactors    = FALSE
   )
 }
@@ -314,6 +365,18 @@
 #'   If R is interrupted, the runs already started go on in the background.
 #' @param verbose Logical. If `TRUE` (default), progress messages are printed
 #'   to the console.
+#' @param clean Logical. If `TRUE` (default), the NONMEM work files are
+#'   removed from the run directory once the run has finished, for estimation,
+#'   evaluation and simulation runs alike: NM-TRAN intermediate files (`FCON`,
+#'   `FDATA`, `FREPORT`, `FSUBS`...), Fortran compilation and link files, the
+#'   compiled executable (`nonmem.exe`) and the `temp_dir` folder. The results
+#'   are kept (`.ctl`, `.lst`, `.ext`, `.phi`, `.cov`, `.cor`, `.coi`, `.shk`,
+#'   `.grd`, `.xml`, `.cpu`, `$TABLE` files, MSF files, `INTER`, `PRDERR`).
+#'   A run that did not finish (NM-TRAN error, compilation error, crash,
+#'   interruption: no final status or no closing lines in the `.lst`) is left
+#'   untouched, so that its files can be inspected. A finished run is cleaned
+#'   whatever the outcome of its minimization. `FALSE` keeps every file.
+#'   Runs skipped because already terminated are not cleaned.
 #' @param ... Former argument names, accepted with a warning until version
 #'   1.0: `ctl_files` (now `ctl`).
 #'
@@ -339,6 +402,7 @@
 #'       (minimization and covariance both successful)?}
 #'     \item{cov_status}{Detailed covariance step status: `"successful"`,
 #'       `"aborted"`, `"not_requested"`, or `"unknown"`.}
+#'     \item{cleaned}{Logical: were the NONMEM work files removed (see `clean`)?}
 #'   }
 #'
 #' @details
@@ -380,6 +444,7 @@ nm_run <- function(
     run_subdir      = ".reg",
     verbose         = TRUE,
     n_cores         = 1L,
+    clean           = TRUE,
     ...
 ) {
   dep <- .nm_deprecated_args(list(...), c(ctl_files = "ctl"), "nm_run")
@@ -407,6 +472,9 @@ nm_run <- function(
   }
   if (length(ctl_files) == 0) {
     stop("No .ctl files provided.")
+  }
+  if (!is.logical(clean) || length(clean) != 1L || is.na(clean)) {
+    stop("`clean` must be TRUE or FALSE.")
   }
 
   analysis_dir <- normalizePath(analysis_dir, mustWork = TRUE)
@@ -500,8 +568,9 @@ nm_run <- function(
     # files in the current directory.
     exit_status <- .nm_launch(nmfe_path, reg_dir, run_name)
     if (verbose) message("    Exit status: ", exit_status)
+    cleaned <- .nm_run_clean(clean, lst_file, reg_dir, verbose)
 
-    .nm_run_log_row(run_name, reg_dir, "launched", exit_status, lst_file)
+    .nm_run_log_row(run_name, reg_dir, "launched", exit_status, lst_file, cleaned)
   })
 
   # Parallel launch of the prepared runs, then log rows rebuilt from the .lst
@@ -513,8 +582,11 @@ nm_run <- function(
     for (k in seq_along(jobs)) {
       i <- which(vapply(results, function(r) r$run == jobs[[k]]$run &&
                           r$action == "launched", logical(1)))[1]
+      lst_k <- file.path(jobs[[k]]$dir, paste0(jobs[[k]]$run, ".lst"))
+      if (verbose && clean) message(">>> Run: ", jobs[[k]]$run)
+      cleaned <- .nm_run_clean(clean, lst_k, jobs[[k]]$dir, verbose)
       results[[i]] <- .nm_run_log_row(jobs[[k]]$run, jobs[[k]]$dir, "launched", st[k],
-                                      file.path(jobs[[k]]$dir, paste0(jobs[[k]]$run, ".lst")))
+                                      lst_k, cleaned)
     }
   }
 

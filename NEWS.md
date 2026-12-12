@@ -1,5 +1,20 @@
 # nmpilot (development version)
 
+* `nm_run()`: new argument `clean` (default `TRUE`). Once a run has finished
+  (estimation, evaluation or simulation), the NONMEM work files are removed
+  from the run directory, as Wings for NONMEM does: NM-TRAN intermediate files
+  (`FCON`, `FDATA`, `FDATA.csv`, `FREPORT`, `FSUBS`...), Fortran compilation
+  and link files, the compiled executable (`nonmem.exe`, about 7 MB per run)
+  and the `temp_dir` folder (about 200 files). Results are kept (`.ctl`,
+  `.lst`, `.ext`, `.phi`, `.cov`, `.cor`, `.coi`, `.shk`, `.grd`, `.xml`,
+  `.cpu`, `$TABLE` files, MSF files, `INTER`, `PRDERR`): only files named in
+  the list of NONMEM work files are removed. A run that did not finish
+  (NM-TRAN error, compilation error, crash, interruption: no final status or
+  no `#CPUT`/`Stop Time` line in the `.lst`) is left untouched, so that its
+  files can be inspected. Works in sequence and in parallel (`n_cores`); runs
+  skipped because already terminated are not cleaned. New column `cleaned` in
+  the run log. `clean = FALSE` keeps every file (former behaviour).
+
 # nmpilot 0.9.1
 
 * `nm_compare()`: new argument `clarke_corrected` (with `nmfe_path`,

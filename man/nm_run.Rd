@@ -14,6 +14,7 @@ nm_run(
   run_subdir = ".reg",
   verbose = TRUE,
   n_cores = 1L,
+  clean = TRUE,
   ...
 )
 }
@@ -63,6 +64,19 @@ the console output of nmfe goes to \verb{<run>_nmpilot.log}. Runs written in
 the same folder (\code{run_subdir = ""}) are always run one after the other.
 If R is interrupted, the runs already started go on in the background.}
 
+\item{clean}{Logical. If \code{TRUE} (default), the NONMEM work files are
+removed from the run directory once the run has finished, for estimation,
+evaluation and simulation runs alike: NM-TRAN intermediate files (\code{FCON},
+\code{FDATA}, \code{FREPORT}, \code{FSUBS}...), Fortran compilation and link files, the
+compiled executable (\code{nonmem.exe}) and the \code{temp_dir} folder. The results
+are kept (\code{.ctl}, \code{.lst}, \code{.ext}, \code{.phi}, \code{.cov}, \code{.cor}, \code{.coi}, \code{.shk},
+\code{.grd}, \code{.xml}, \code{.cpu}, \verb{$TABLE} files, MSF files, \code{INTER}, \code{PRDERR}).
+A run that did not finish (NM-TRAN error, compilation error, crash,
+interruption: no final status or no closing lines in the \code{.lst}) is left
+untouched, so that its files can be inspected. A finished run is cleaned
+whatever the outcome of its minimization. \code{FALSE} keeps every file.
+Runs skipped because already terminated are not cleaned.}
+
 \item{...}{Former argument names, accepted with a warning until version
 1.0: \code{ctl_files} (now \code{ctl}).}
 }
@@ -89,6 +103,7 @@ run, \verb{$SIMULATION ONLYSIM}, finished; \code{ofv} and \code{min_ok} are then
 (minimization and covariance both successful)?}
 \item{cov_status}{Detailed covariance step status: \code{"successful"},
 \code{"aborted"}, \code{"not_requested"}, or \code{"unknown"}.}
+\item{cleaned}{Logical: were the NONMEM work files removed (see \code{clean})?}
 }
 }
 \description{

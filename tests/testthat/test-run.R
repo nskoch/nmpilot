@@ -152,3 +152,61 @@ test_that("a synchronised analysis folder triggers a warning", {
   old <- options(nmpilot.warn_synced = FALSE); on.exit(options(old))
   expect_silent(nmpilot:::.nm_warn_synced_dir("D:/Dropbox/projet"))
 })
+
+# Fake nmfe writing NONMEM work files next to the outputs; `finished = FALSE`
+# imitates a crash (no final status, no closing lines in the .lst).
+fake_nmfe_work <- function(dir, finished = TRUE) {
+  win <- .Platform$OS.type == "windows"
+  f <- file.path(dir, if (win) "fake_nmfe_work.bat" else "fake_nmfe_work.sh")
+  if (win) {
+    lst <- if (finished) c("> %2 echo 0MINIMIZATION SUCCESSFUL", ">> %2 echo Stop Time:")
+           else "> %2 echo  NONMEM started"
+    writeLines(c("@echo off", lst,
+                 "for %%f in (FDATA FCON FSUBS FSUBS.o fsubs.f90 GFCOMPILE.BAT nonmem.exe INTER PRDERR r1.tab) do type nul > %%f",
+                 "mkdir temp_dir", "type nul > temp_dir\\PRED.o"), f)
+  } else {
+    lst <- if (finished) "printf '0MINIMIZATION SUCCESSFUL\\nStop Time:\\n' > \"$2\""
+           else "printf ' NONMEM started\\n' > \"$2\""
+    writeLines(c("#!/bin/sh", lst,
+                 "touch FDATA FCON FSUBS FSUBS.o fsubs.f90 GFCOMPILE.BAT nonmem INTER PRDERR r1.tab",
+                 "mkdir -p temp_dir", "touch temp_dir/PRED.o"), f)
+    Sys.chmod(f, "755")
+  }
+  f
+}
+
+test_that("nm_run removes the NONMEM work files of a finished run", {
+  root <- run_setup()
+  log <- nm_run("r1.ctl", fake_nmfe_work(root), root, verbose = FALSE)
+  reg <- file.path(root, "r1.reg")
+  expect_true(log$cleaned)
+  left <- list.files(reg, all.files = TRUE, no.. = TRUE)
+  expect_setequal(left, c("r1.ctl", "r1.lst", "r1.tab", "INTER", "PRDERR"))
+  expect_false(dir.exists(file.path(reg, "temp_dir")))
+})
+
+test_that("nm_run keeps every file of a run that did not finish, or with clean = FALSE", {
+  root <- run_setup()
+  log <- nm_run("r1.ctl", fake_nmfe_work(root, finished = FALSE), root, verbose = FALSE)
+  reg <- file.path(root, "r1.reg")
+  expect_false(log$cleaned)
+  expect_true(all(file.exists(file.path(reg, c("FDATA", "FSUBS", "temp_dir/PRED.o")))))
+
+  root2 <- run_setup()
+  log2 <- nm_run("r1.ctl", fake_nmfe_work(root2), root2, clean = FALSE, verbose = FALSE)
+  expect_false(log2$cleaned)
+  expect_true(all(file.exists(file.path(root2, "r1.reg", c("FDATA", "FSUBS", "temp_dir/PRED.o")))))
+  expect_error(nm_run("r1.ctl", fake_nmfe_work(root2), root2, clean = NA), "`clean`")
+})
+
+test_that("the work-file pattern spares results and user tables", {
+  keep <- c("run1.lst", "run1.ext", "run1.phi", "run1.cov", "run1.xml", "run1.cpu",
+            "sdtab1", "run1.tab", "run1.fit", "INTER", "PRDERR", "run1.msf",
+            "run1_nmpilot.log", "nonmem_tab", "FDATA_user.csv")
+  drop <- c("FDATA", "FDATA.csv", "fcon", "FSUBS", "FSUBS.o", "fsubs.f90", "FREPORT",
+            "GFCOMPILE.BAT", "LINK.LNK", "linkc.lnk", "compile.lnk", "nonmem.exe",
+            "nonmem", "nmpathlist.txt", "nmprd4p.mod", "PRSIZES.f90", "WK_1")
+  pat <- nmpilot:::.nm_work_files_pattern
+  expect_false(any(grepl(pat, keep, ignore.case = TRUE)))
+  expect_true(all(grepl(pat, drop, ignore.case = TRUE)))
+})
