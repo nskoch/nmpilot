@@ -152,7 +152,9 @@ test_that("control streams of the MAXEVAL=0 runs", {
 cc_fixture <- function() {
   root <- tempfile("cc"); dir.create(root)
   fake <- file.path(root, "fake_nmfe")
-  writeLines(c("#!/usr/bin/env Rscript",
+  # Full path to Rscript: under R CMD check, a bare "Rscript" (#!/usr/bin/env)
+  # stops with "'Rscript' should not be used without a path".
+  writeLines(c(paste0("#!", file.path(R.home("bin"), "Rscript")),
                "a <- commandArgs(TRUE); ctl <- readLines(a[1]); base <- sub('\\\\.ctl$', '', a[1])",
                "i0 <- which(ctl == '$THETA'); e <- grep('^\\\\$EST', ctl)[1]",
                "v <- ctl[(i0 + 1):(e - 1)]; v <- v[!grepl('^\\\\$', v)]",
