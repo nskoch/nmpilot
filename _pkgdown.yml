@@ -33,6 +33,7 @@ reference:
 - title: "3. Control streams"
   contents:
   - nm_write_ctl
+  - nm_sim_library
   - nm_ctl_check
   - nm_ctl_mu
   - nm_ctl_iov

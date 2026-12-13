@@ -39,6 +39,10 @@ nm_write_ctl(
   from = NULL,
   candidate = 1L,
   conc_factor = 1,
+  lag = FALSE,
+  simulate = FALSE,
+  nsub = 1L,
+  sim_seed = 12345L,
   ...
 )
 }
@@ -77,7 +81,8 @@ from \code{input}; without \code{input}, standard names are used.}
 \item{method}{Estimation method: \code{"FO"}, \code{"FOCE"}, \code{"FOCEI"},
 \code{"LAPLACE"}, \code{"LAPLACEI"}, \code{"IMP"}, \code{"ITS"}, \code{"SAEM"} or \code{"BAYES"}.
 \verb{$COVARIANCE} is added for FO, FOCE and Laplace methods. FO is written
-\code{METHOD=ZERO} (NONMEM does not accept \code{METHOD=FO}).}
+\code{METHOD=ZERO} (NONMEM does not accept \code{METHOD=FO}). Ignored with
+\code{simulate = TRUE}.}
 
 \item{theta_init}{Named numeric vector of initial values; defaults are
 used for the other parameters.}
@@ -128,8 +133,9 @@ automatically.}
 \code{transit_n}, \code{elimination}, \code{error}), the initial values (\code{theta_init},
 \code{iiv}, \code{sigma_init}) and the dataset (\code{data}, \code{input}) of candidate
 \code{candidate} are used for every argument not given explicitly. A lag
-time of the candidate is not written (no \code{ALAG1} in this function): a
-message gives its value. When the structure is changed explicitly, only
+time of the candidate is written only with \code{lag = TRUE} (its value is
+then the initial value of \code{ALAG}); otherwise a message gives its value.
+When the structure is changed explicitly, only
 the initial values whose names exist in the new model are kept.}
 
 \item{candidate}{Candidate number in \code{from} (default 1).}
@@ -139,6 +145,24 @@ the scale is written \code{S = V/conc_factor} (e.g. 1000 for doses in mg,
 volumes in L and concentrations in ng/mL). Default 1 (\code{S = V}). With
 \code{from}, the \code{dose_conc_factor} of the suggestion is used, so that its
 initial values (volumes in L, KM in amount/L) match the DV units.}
+
+\item{lag}{Logical. Add an absorption lag time (\code{ALAG1 = ALAG}, THETA
+\code{ALAG}, default initial value 0.5) for extravascular first-order or
+zero-order input. Not available for transit absorption or IV
+administration (error).}
+
+\item{simulate}{Logical. If \code{TRUE}, a simulation control stream is
+written: \verb{$SIMULATION (sim_seed) ONLYSIM SUBPROBLEMS=nsub} replaces
+\verb{$ESTIMATION} and \verb{$COVARIANCE}, the initial values of \verb{$THETA},
+\verb{$OMEGA} and \verb{$SIGMA} are the simulation values, \code{REP = IREP} is added
+to \verb{$ERROR} and the \code{sdtab} table is replaced by a \code{simtab} table
+(\code{REP}, data items, \code{PRED}, \code{IPRED}; one header for all replicates).
+\code{patab} and \code{cotab} are kept.}
+
+\item{nsub}{Number of simulated replicates (\code{SUBPROBLEMS}), with
+\code{simulate = TRUE}.}
+
+\item{sim_seed}{Seed of \verb{$SIMULATION}, with \code{simulate = TRUE}.}
 
 \item{...}{Former argument name, accepted with a warning until version 1.0.}
 }
@@ -165,7 +189,8 @@ Structural parameter names, used in \code{theta_init}, \code{theta_lower},
 \code{Q4} (names of the matching \code{ADVAN});
 \item absorption: \code{KA} (first-order), \code{K0} (zero-order rate, \code{RATE = -1} in
 the dataset), \code{DUR} (zero-order duration D1, \code{RATE = -2} in the
-dataset), \code{MTT} (mean transit time).
+dataset), \code{MTT} (mean transit time), \code{ALAG} (lag time, with
+\code{lag = TRUE}).
 }
 
 Combinations without an analytic solution (Michaelis-Menten elimination,
@@ -186,6 +211,9 @@ nm_write_ctl(f, route = "IV", cpts = 2,
              iiv = c(CL = 30, V1 = 25, V2 = 20), verbose = FALSE)
 nm_ctl_check(f)
 
+# First-order absorption with a lag time, simulation of 100 replicates
+nm_write_ctl(lag = TRUE, theta_init = c(ALAG = 0.5), simulate = TRUE, nsub = 100)
+
 # From a data-driven suggestion
 ex <- system.file("extdata", "example", "example_data.csv", package = "nmpilot")
 s <- nm_suggest_model(ex, verbose = FALSE, design_eval = FALSE, max_profiles = 15)
@@ -193,5 +221,5 @@ nm_write_ctl(from = s, candidate = 1, verbose = FALSE)
 }
 \seealso{
 \code{\link[=nm_ctl_check]{nm_ctl_check()}}, \code{\link[=nm_ctl_mu]{nm_ctl_mu()}}, \code{\link[=nm_ctl_iov]{nm_ctl_iov()}}, \code{\link[=nm_ctl_m3]{nm_ctl_m3()}},
-\code{\link[=nm_suggest_model]{nm_suggest_model()}}
+\code{\link[=nm_suggest_model]{nm_suggest_model()}}, \code{\link[=nm_sim_library]{nm_sim_library()}}
 }

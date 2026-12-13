@@ -17,7 +17,7 @@
 
 # Single source of truth for the model structure: parameter names, central
 # compartment, peripheral compartments and absorption parameter.
-.nm_ctl_struct <- function(cpts, route, absorption, elimination, transit_n = 2L) {
+.nm_ctl_struct <- function(cpts, route, absorption, elimination, transit_n = 2L, lag = FALSE) {
   linear    <- (elimination == "linear")
   transit   <- (route == "EV" && absorption == "transit")
   first_ord <- (route == "EV" && absorption == "first-order")
@@ -57,12 +57,14 @@
   else if (zero_d1) absorp <- "DUR"
   else if (transit) absorp <- "MTT"
   params <- c(params, absorp)
+  lag <- isTRUE(lag) && (first_ord || zero_d1 || zero_k0)
+  if (lag) params <- c(params, "ALAG")
 
   list(cpts = cpts, route = route, absorption = absorption, elimination = elimination,
        linear = linear, transit = transit, zero_d1 = zero_d1, zero_k0 = zero_k0,
        first_ord = first_ord, central_family = central_family,
        central_cmt = central_cmt, vc = vc, peri = peri, params = params,
-       absorp = absorp, transit_n = as.integer(transit_n))
+       absorp = absorp, transit_n = as.integer(transit_n), lag = lag)
 }
 
 # $SUBROUTINES line for analytic models, or NULL when no ADVAN fits.
@@ -86,10 +88,10 @@
   # CLOSE TO AN EIGENVALUE")
   "Q" = 5, "Q2" = 5, "Q3" = 5, "Q4" = 2,
   "V2" = 100, "V3" = 200, "V4" = 400,
-  "KA" = 1, "K0" = 1, "MTT" = 2, "DUR" = 2, 1)
+  "KA" = 1, "K0" = 1, "MTT" = 2, "DUR" = 2, "ALAG" = 0.5, 1)
 
 # Absorption parameters get a larger default IIV.
-.nm_ctl_is_absorption <- function(p) p %in% c("KA", "MTT", "K0", "DUR")
+.nm_ctl_is_absorption <- function(p) p %in% c("KA", "MTT", "K0", "DUR", "ALAG")
 
 .nm_ctl_fmt_num <- function(x) {
   x <- as.numeric(x)
@@ -203,6 +205,10 @@
   if (st$zero_k0)
     out <- c(out, sprintf("R%d = K0   ; modelled zero-order rate (K0 = THETA)", st$central_cmt),
              "; REQUIRED: RATE = -1 on dose records, IN THE DATASET (data item RATE)", no_rate)
+  # Lag time on the dose compartment (depot for first-order absorption,
+  # central compartment for zero-order input): compartment 1 in both cases.
+  if (isTRUE(st$lag))
+    out <- c(out, "ALAG1 = ALAG   ; absorption lag time (dose compartment)")
   out
 }
 
@@ -387,7 +393,8 @@ print.nm_ctl <- function(x, ...) {
 #'   `Q4` (names of the matching `ADVAN`);
 #' * absorption: `KA` (first-order), `K0` (zero-order rate, `RATE = -1` in
 #'   the dataset), `DUR` (zero-order duration D1, `RATE = -2` in the
-#'   dataset), `MTT` (mean transit time).
+#'   dataset), `MTT` (mean transit time), `ALAG` (lag time, with
+#'   `lag = TRUE`).
 #'
 #' Combinations without an analytic solution (Michaelis-Menten elimination,
 #' transit compartments) are written with `$DES` and `ode_subroutine`, with
@@ -411,6 +418,10 @@ print.nm_ctl <- function(x, ...) {
 #'   (rate K0 estimated), `"zero-order-d1"` (duration D1 estimated) or
 #'   `"transit"`.
 #' @param transit_n Number of transit compartments.
+#' @param lag Logical. Add an absorption lag time (`ALAG1 = ALAG`, THETA
+#'   `ALAG`, default initial value 0.5) for extravascular first-order or
+#'   zero-order input. Not available for transit absorption or IV
+#'   administration (error).
 #' @param elimination `"linear"` or `"michaelis-menten"`.
 #' @param dynamics `"analytic"` or `"ode"`. Analytic is used only when an
 #'   `ADVAN` exists for the model; otherwise ODE is used.
@@ -419,7 +430,8 @@ print.nm_ctl <- function(x, ...) {
 #' @param method Estimation method: `"FO"`, `"FOCE"`, `"FOCEI"`,
 #'   `"LAPLACE"`, `"LAPLACEI"`, `"IMP"`, `"ITS"`, `"SAEM"` or `"BAYES"`.
 #'   `$COVARIANCE` is added for FO, FOCE and Laplace methods. FO is written
-#'   `METHOD=ZERO` (NONMEM does not accept `METHOD=FO`).
+#'   `METHOD=ZERO` (NONMEM does not accept `METHOD=FO`). Ignored with
+#'   `simulate = TRUE`.
 #' @param theta_init Named numeric vector of initial values; defaults are
 #'   used for the other parameters.
 #' @param theta_lower,theta_upper Named numeric vectors of bounds. The lower
@@ -453,10 +465,21 @@ print.nm_ctl <- function(x, ...) {
 #'   `transit_n`, `elimination`, `error`), the initial values (`theta_init`,
 #'   `iiv`, `sigma_init`) and the dataset (`data`, `input`) of candidate
 #'   `candidate` are used for every argument not given explicitly. A lag
-#'   time of the candidate is not written (no `ALAG1` in this function): a
-#'   message gives its value. When the structure is changed explicitly, only
+#'   time of the candidate is written only with `lag = TRUE` (its value is
+#'   then the initial value of `ALAG`); otherwise a message gives its value.
+#'   When the structure is changed explicitly, only
 #'   the initial values whose names exist in the new model are kept.
 #' @param candidate Candidate number in `from` (default 1).
+#' @param simulate Logical. If `TRUE`, a simulation control stream is
+#'   written: `$SIMULATION (sim_seed) ONLYSIM SUBPROBLEMS=nsub` replaces
+#'   `$ESTIMATION` and `$COVARIANCE`, the initial values of `$THETA`,
+#'   `$OMEGA` and `$SIGMA` are the simulation values, `REP = IREP` is added
+#'   to `$ERROR` and the `sdtab` table is replaced by a `simtab` table
+#'   (`REP`, data items, `PRED`, `IPRED`; one header for all replicates).
+#'   `patab` and `cotab` are kept.
+#' @param nsub Number of simulated replicates (`SUBPROBLEMS`), with
+#'   `simulate = TRUE`.
+#' @param sim_seed Seed of `$SIMULATION`, with `simulate = TRUE`.
 #' @param conc_factor Unit factor between amount/volume and the DV units:
 #'   the scale is written `S = V/conc_factor` (e.g. 1000 for doses in mg,
 #'   volumes in L and concentrations in ng/mL). Default 1 (`S = V`). With
@@ -467,7 +490,7 @@ print.nm_ctl <- function(x, ...) {
 #'   stream lines, printed as text), invisibly when `file` is given.
 #'
 #' @seealso [nm_ctl_check()], [nm_ctl_mu()], [nm_ctl_iov()], [nm_ctl_m3()],
-#'   [nm_suggest_model()]
+#'   [nm_suggest_model()], [nm_sim_library()]
 #'
 #' @examples
 #' # One-compartment oral model with combined error
@@ -479,6 +502,9 @@ print.nm_ctl <- function(x, ...) {
 #'              theta_init = c(CL = 3, V1 = 20), theta_fix = "V2",
 #'              iiv = c(CL = 30, V1 = 25, V2 = 20), verbose = FALSE)
 #' nm_ctl_check(f)
+#'
+#' # First-order absorption with a lag time, simulation of 100 replicates
+#' nm_write_ctl(lag = TRUE, theta_init = c(ALAG = 0.5), simulate = TRUE, nsub = 100)
 #'
 #' # From a data-driven suggestion
 #' ex <- system.file("extdata", "example", "example_data.csv", package = "nmpilot")
@@ -520,6 +546,10 @@ nm_write_ctl <- function(output_file = NULL,
                          from = NULL,
                          candidate = 1L,
                          conc_factor = 1,
+                         lag = FALSE,
+                         simulate = FALSE,
+                         nsub = 1L,
+                         sim_seed = 12345L,
                          ...) {
   dep <- .nm_deprecated_args(list(...), c(file = "output_file"), "nm_write_ctl")
   if (!is.null(dep$output_file)) output_file <- dep$output_file
@@ -547,9 +577,14 @@ nm_write_ctl <- function(output_file = NULL,
     if (missing(input))
       input <- if (!is.null(df_file) && file.exists(df_file)) df_file else from$data_summary$columns
     if (missing(data) && !is.null(df_file)) data <- basename(df_file)
-    if (!is.null(sp$alag) && verbose)
-      message("Candidate ", candidate, " has a lag time: add ALAG1 (initial value ", sp$alag,
-              ") by hand; nm_write_ctl() writes no lag time.")
+    if (!is.null(sp$alag)) {
+      if (isTRUE(lag)) {
+        if (from_theta) theta_init <- c(theta_init, ALAG = sp$alag)
+      } else if (verbose) {
+        message("Candidate ", candidate, " has a lag time (", sp$alag,
+                "): use lag = TRUE to write ALAG1.")
+      }
+    }
   }
 
   if (!is.numeric(conc_factor) || length(conc_factor) != 1L || !is.finite(conc_factor) || conc_factor <= 0)
@@ -566,9 +601,17 @@ nm_write_ctl <- function(output_file = NULL,
   transit_n <- as.integer(transit_n)
   if (absorption == "transit" && (length(transit_n) != 1L || is.na(transit_n) || transit_n < 1L))
     stop("`transit_n` must be a positive integer.")
+  if (!is.logical(lag) || length(lag) != 1L || is.na(lag)) stop("`lag` must be TRUE or FALSE.")
+  if (lag && (route == "IV" || absorption == "transit"))
+    stop("`lag = TRUE` needs route = \"EV\" with first-order or zero-order absorption.")
+  if (!is.logical(simulate) || length(simulate) != 1L || is.na(simulate))
+    stop("`simulate` must be TRUE or FALSE.")
+  nsub <- suppressWarnings(as.integer(nsub)); sim_seed <- suppressWarnings(as.integer(sim_seed))
+  if (length(nsub) != 1L || is.na(nsub) || nsub < 1L) stop("`nsub` must be a positive integer.")
+  if (length(sim_seed) != 1L || is.na(sim_seed) || sim_seed < 1L) stop("`sim_seed` must be a positive integer.")
   if (route == "IV") absorption <- "first-order"   # ignored for IV
 
-  st <- .nm_ctl_struct(cpts, route, absorption, elimination, transit_n)
+  st <- .nm_ctl_struct(cpts, route, absorption, elimination, transit_n, lag)
   params <- st$params
   # values taken from a suggestion: keep only those of the (possibly changed) model
   if (from_theta) theta_init <- theta_init[names(theta_init) %in% params]
@@ -673,6 +716,10 @@ nm_write_ctl <- function(output_file = NULL,
     "BAYES"    = "$ESTIMATION METHOD=BAYES INTERACTION PRINT=100 NBURN=4000 NITER=10000")
   cov_line <- if (method %in% c("FO", "FOCE", "FOCEI", "LAPLACE", "LAPLACEI"))
     "$COVARIANCE PRINT=E MATRIX=S" else NULL
+  if (simulate) {
+    est_line <- sprintf("$SIMULATION (%d) ONLYSIM SUBPROBLEMS=%d", sim_seed, nsub)
+    cov_line <- NULL
+  }
 
   # ---- $TABLE (xpose/PsN naming) ---------------------------------------------------
   roles <- c(id = "ID", time = "TIME", amt = "AMT", evid = "EVID", mdv = "MDV", cmt = "CMT", dv = "DV")
@@ -682,6 +729,9 @@ nm_write_ctl <- function(output_file = NULL,
                                    "CWRES", "NPDE"), collapse = " "),
                  sprintf("ESAMPLE=%d SEED=%d NOAPPEND NOPRINT ONEHEADER FILE=sdtab",
                          as.integer(npde_esample), as.integer(npde_seed)))
+  if (simulate)   # no residuals or NPDE without estimation
+    sdtab <- paste("$TABLE", paste(c("REP", sd_items, "PRED", "IPRED"), collapse = " "),
+                   "NOPRINT NOAPPEND ONEHEADERALL FILE=simtab")
   patab <- if (length(eta_params))
     paste("$TABLE ID", paste0("ETA", seq_along(eta_params), collapse = " "),
           "FIRSTONLY NOPRINT NOAPPEND ONEHEADER FILE=patab") else NULL
@@ -690,8 +740,9 @@ nm_write_ctl <- function(output_file = NULL,
           "FIRSTONLY NOPRINT NOAPPEND ONEHEADER FILE=cotab") else NULL
 
   lines <- c(
-    sprintf("$PROBLEM %dcpt %s %s abs=%s elim=%s", cpts, route,
-            if (use_ode) "ODE" else "SUB/TRANS", if (route == "IV") "-" else absorption, elimination),
+    sprintf("$PROBLEM %dcpt %s %s abs=%s%s elim=%s%s", cpts, route,
+            if (use_ode) "ODE" else "SUB/TRANS", if (route == "IV") "-" else absorption,
+            if (st$lag) "+lag" else "", elimination, if (simulate) " simulation" else ""),
     input_line, data_line, advan_line,
     if (use_ode) .nm_ctl_model_lines(st),
     .nm_ctl_pk_lines(st, use_ode, eta_map, rate_mapped, conc_factor),
@@ -704,6 +755,7 @@ nm_write_ctl <- function(output_file = NULL,
     "  IRES  = DV - IPRED",
     "  IWRES = IRES/W",
     "  Y     = IPRED + IPRED*ERR(1) + ERR(2)",
+    if (simulate) "  REP   = IREP",
     "",
     .nm_ctl_theta_lines(params, spec), "",
     .nm_ctl_omega_lines(eta_params, omega, omega_structure, omega_rho),

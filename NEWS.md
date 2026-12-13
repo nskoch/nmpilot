@@ -1,4 +1,27 @@
-# nmpilot (development version)
+# nmpilot 0.9.2
+
+* New function `nm_sim_library()`: writes a library of 109 NONMEM simulation
+  control streams (`$SIMULATION ONLYSIM`, `$DES`, `ADVAN13 TOL=9`) with 1, 2
+  and 3 compartments: first-order, zero-order (duration or rate), transit,
+  Savic, Weibull, saturable, sequential, mixed and dual absorption, lag times,
+  enterohepatic recirculation, IV bolus and infusion, IV then oral dose in the
+  same subject; linear, Michaelis-Menten, mixed, auto-induction, TMDD (QSS),
+  peripheral elimination, saturable protein binding, parent-metabolite. Also
+  writes the datasets used (`sim.csv`, `sim_lib.csv`, `sim_split.csv`,
+  `sim_metab.csv`, `sim_ivpo.csv`) and a catalogue (`catalogue_models.csv`).
+  Models, typical values, design (doses, subjects per dose, times),
+  replicates, seed, IIV and residual variances can be changed. An existing
+  identical file is left as it is; a different one is replaced only with
+  `overwrite = TRUE`. `run = TRUE` launches the models with `nm_run()`;
+  `summary()` returns the mean simulated concentrations and `plot()` draws
+  them (one panel per dose, at most 5 curves per figure).
+
+* `nm_write_ctl()`: new arguments `lag` (absorption lag time `ALAG1 = ALAG`
+  for first-order or zero-order input; with `from`, the lag time of the
+  candidate becomes the initial value) and `simulate`, `nsub`, `sim_seed`
+  (simulation control stream: `$SIMULATION (sim_seed) ONLYSIM
+  SUBPROBLEMS=nsub` instead of `$ESTIMATION`/`$COVARIANCE`, `REP = IREP`,
+  `simtab` table with `REP`, `PRED` and `IPRED`).
 
 * `nm_run()`: new argument `clean` (default `TRUE`). Once a run has finished
   (estimation, evaluation or simulation), the NONMEM work files are removed

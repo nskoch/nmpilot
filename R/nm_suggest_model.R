@@ -1624,7 +1624,7 @@ plot.nm_model_suggestion <- function(x, type = c("profiles", "support", "pooled"
   used <- switch(error, additive = "add", proportional = "prop", combined = c("prop", "add"))
   note <- character(0)
   if (!is.null(alag))
-    note <- c(note, sprintf("ALAG1 = %s to add by hand (nm_write_ctl writes no lag time).", format(alag)))
+    note <- c(note, sprintf("ALAG1 = %s: nm_write_ctl(from = , lag = TRUE) writes it.", format(alag)))
   if (cpts > 1 && isTRUE(dist$heuristic))
     note <- c(note, "Distribution values are heuristic (macro constants not identifiable).")
   if (input == "zero-order-d1")
