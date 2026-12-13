@@ -15,7 +15,7 @@ test_that("the library describes 109 models with a complete catalogue", {
 })
 
 test_that("written control streams are consistent and pass the static checks", {
-  d <- withr::local_tempdir()
+  d <- tempfile("simlib"); dir.create(d); on.exit(unlink(d, recursive = TRUE), add = TRUE)
   lib <- nm_sim_library(d, verbose = FALSE)
   ctl <- file.path(d, paste0(lib$catalogue$run, ".ctl"))
   expect_true(all(file.exists(ctl)))
@@ -34,7 +34,7 @@ test_that("written control streams are consistent and pass the static checks", {
 })
 
 test_that("reference control streams are reproduced exactly", {
-  d <- withr::local_tempdir()
+  d <- tempfile("simlib"); dir.create(d); on.exit(unlink(d, recursive = TRUE), add = TRUE)
   nm_sim_library(d, models = c("po_ka_2cpt", "po_savic_2cpt", "iv_tmdd_2cpt"), verbose = FALSE)
   x <- readLines(file.path(d, "po_ka_2cpt.ctl"))
   expect_equal(x[c(1, 4, 5, 6)],
@@ -55,7 +55,7 @@ test_that("reference control streams are reproduced exactly", {
 })
 
 test_that("selection, parameters, rewriting and overwrite behave as documented", {
-  d <- withr::local_tempdir()
+  d <- tempfile("simlib"); dir.create(d); on.exit(unlink(d, recursive = TRUE), add = TRUE)
   lib <- nm_sim_library(d, models = c("Savic transit", "iv_bolus_2cpt"), params = c(MTT = 2),
                         verbose = FALSE)
   expect_setequal(lib$catalogue$run, c(paste0("po_savic_", 1:3, "cpt"), "iv_bolus_2cpt"))
@@ -78,7 +78,7 @@ test_that("selection, parameters, rewriting and overwrite behave as documented",
 })
 
 test_that("summary() and plot() read the simulation tables", {
-  d <- withr::local_tempdir()
+  d <- tempfile("simlib"); dir.create(d); on.exit(unlink(d, recursive = TRUE), add = TRUE)
   lib <- nm_sim_library(d, models = c("KA", "po_ka_metab_1cpt"), verbose = FALSE)
   fake_tab <- function(run, dvid = FALSE) {
     dir.create(file.path(d, paste0(run, ".reg")))
