@@ -45,6 +45,10 @@ nm_write_ctl(
   from = NULL,
   candidate = 1L,
   conc_factor = 1,
+  lag = FALSE,
+  simulate = FALSE,
+  nsub = 1L,
+  sim_seed = 12345L,
   ...
 )
 ```
@@ -111,7 +115,7 @@ nm_write_ctl(
   Estimation method: `"FO"`, `"FOCE"`, `"FOCEI"`, `"LAPLACE"`,
   `"LAPLACEI"`, `"IMP"`, `"ITS"`, `"SAEM"` or `"BAYES"`. `$COVARIANCE`
   is added for FO, FOCE and Laplace methods. FO is written `METHOD=ZERO`
-  (NONMEM does not accept `METHOD=FO`).
+  (NONMEM does not accept `METHOD=FO`). Ignored with `simulate = TRUE`.
 
 - theta_init:
 
@@ -194,9 +198,10 @@ nm_write_ctl(
   `elimination`, `error`), the initial values (`theta_init`, `iiv`,
   `sigma_init`) and the dataset (`data`, `input`) of candidate
   `candidate` are used for every argument not given explicitly. A lag
-  time of the candidate is not written (no `ALAG1` in this function): a
-  message gives its value. When the structure is changed explicitly,
-  only the initial values whose names exist in the new model are kept.
+  time of the candidate is written only with `lag = TRUE` (its value is
+  then the initial value of `ALAG`); otherwise a message gives its
+  value. When the structure is changed explicitly, only the initial
+  values whose names exist in the new model are kept.
 
 - candidate:
 
@@ -209,6 +214,32 @@ nm_write_ctl(
   and concentrations in ng/mL). Default 1 (`S = V`). With `from`, the
   `dose_conc_factor` of the suggestion is used, so that its initial
   values (volumes in L, KM in amount/L) match the DV units.
+
+- lag:
+
+  Logical. Add an absorption lag time (`ALAG1 = ALAG`, THETA `ALAG`,
+  default initial value 0.5) for extravascular first-order or zero-order
+  input. Not available for transit absorption or IV administration
+  (error).
+
+- simulate:
+
+  Logical. If `TRUE`, a simulation control stream is written:
+  `$SIMULATION (sim_seed) ONLYSIM SUBPROBLEMS=nsub` replaces
+  `$ESTIMATION` and `$COVARIANCE`, the initial values of `$THETA`,
+  `$OMEGA` and `$SIGMA` are the simulation values, `REP = IREP` is added
+  to `$ERROR` and the `sdtab` table is replaced by a `simtab` table
+  (`REP`, data items, `PRED`, `IPRED`; one header for all replicates).
+  `patab` and `cotab` are kept.
+
+- nsub:
+
+  Number of simulated replicates (`SUBPROBLEMS`), with
+  `simulate = TRUE`.
+
+- sim_seed:
+
+  Seed of `$SIMULATION`, with `simulate = TRUE`.
 
 - ...:
 
@@ -234,7 +265,8 @@ Structural parameter names, used in `theta_init`, `theta_lower`,
 
 - absorption: `KA` (first-order), `K0` (zero-order rate, `RATE = -1` in
   the dataset), `DUR` (zero-order duration D1, `RATE = -2` in the
-  dataset), `MTT` (mean transit time).
+  dataset), `MTT` (mean transit time), `ALAG` (lag time, with
+  `lag = TRUE`).
 
 Combinations without an analytic solution (Michaelis-Menten elimination,
 transit compartments) are written with `$DES` and `ode_subroutine`, with
@@ -248,7 +280,8 @@ subroutines). Residual error uses `ERR(1)` (proportional) and `ERR(2)`
 [`nm_ctl_mu()`](https://nskoch.github.io/nmpilot/reference/nm_ctl_mu.md),
 [`nm_ctl_iov()`](https://nskoch.github.io/nmpilot/reference/nm_ctl_iov.md),
 [`nm_ctl_m3()`](https://nskoch.github.io/nmpilot/reference/nm_ctl_m3.md),
-[`nm_suggest_model()`](https://nskoch.github.io/nmpilot/reference/nm_suggest_model.md)
+[`nm_suggest_model()`](https://nskoch.github.io/nmpilot/reference/nm_suggest_model.md),
+[`nm_sim_library()`](https://nskoch.github.io/nmpilot/reference/nm_sim_library.md)
 
 ## Examples
 
@@ -301,6 +334,52 @@ nm_write_ctl(f, route = "IV", cpts = 2,
              iiv = c(CL = 30, V1 = 25, V2 = 20), verbose = FALSE)
 nm_ctl_check(f)
 #> [OK] Check - No obvious inconsistency found by the static checks.
+
+# First-order absorption with a lag time, simulation of 100 replicates
+nm_write_ctl(lag = TRUE, theta_init = c(ALAG = 0.5), simulate = TRUE, nsub = 100)
+#> $PROBLEM 1cpt EV SUB/TRANS abs=first-order+lag elim=linear simulation
+#> $INPUT ID TIME DV AMT EVID MDV CMT
+#> $DATA data.csv IGNORE=@
+#> $SUBROUTINES ADVAN2 TRANS2
+#> $PK
+#> TVCL = THETA(1)
+#> CL = TVCL*EXP(ETA(1))
+#> TVV = THETA(2)
+#> V = TVV*EXP(ETA(2))
+#> TVKA = THETA(3)
+#> KA = TVKA*EXP(ETA(3))
+#> TVALAG = THETA(4)
+#> ALAG = TVALAG*EXP(ETA(4))
+#> S2 = V   ; scale: concentration in the central compartment
+#> ALAG1 = ALAG   ; absorption lag time (dose compartment)
+#> 
+#> $ERROR
+#>   IPRED = F
+#>   W     = SQRT(IPRED**2*SIGMA(1,1) + SIGMA(2,2))
+#>   IF (W.EQ.0) W = 1
+#>   IRES  = DV - IPRED
+#>   IWRES = IRES/W
+#>   Y     = IPRED + IPRED*ERR(1) + ERR(2)
+#>   REP   = IREP
+#> 
+#> $THETA ; initial estimates and bounds
+#>   (0, 5)  ; CL
+#>   (0, 50)  ; V
+#>   (0, 1)  ; KA
+#>   (0, 0.5)  ; ALAG
+#> 
+#> $OMEGA 0.039 ; ETA(CL)
+#> $OMEGA 0.039 ; ETA(V)
+#> $OMEGA 0.086 ; ETA(KA)
+#> $OMEGA 0.086 ; ETA(ALAG)
+#> 
+#> $SIGMA 0 FIX ; ERR(1) proportional
+#> $SIGMA 0.01 ; ERR(2) additive
+#> 
+#> $SIMULATION (12345) ONLYSIM SUBPROBLEMS=100
+#> 
+#> $TABLE REP ID TIME AMT EVID MDV CMT DV PRED IPRED NOPRINT NOAPPEND ONEHEADERALL FILE=simtab
+#> $TABLE ID ETA1 ETA2 ETA3 ETA4 FIRSTONLY NOPRINT NOAPPEND ONEHEADER FILE=patab
 
 # From a data-driven suggestion
 ex <- system.file("extdata", "example", "example_data.csv", package = "nmpilot")

@@ -45,6 +45,10 @@ Control streams
 
 - [`nm_write_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_write_ctl.md)
   : Write a NONMEM control stream for a population PK model
+- [`nm_sim_library()`](https://nskoch.github.io/nmpilot/reference/nm_sim_library.md)
+  [`summary(`*`<nm_sim_library>`*`)`](https://nskoch.github.io/nmpilot/reference/nm_sim_library.md)
+  [`plot(`*`<nm_sim_library>`*`)`](https://nskoch.github.io/nmpilot/reference/nm_sim_library.md)
+  : Library of PK simulation control streams
 - [`nm_ctl_check()`](https://nskoch.github.io/nmpilot/reference/nm_ctl_check.md)
   : Static check of a NONMEM control stream
 - [`nm_ctl_mu()`](https://nskoch.github.io/nmpilot/reference/nm_ctl_mu.md)

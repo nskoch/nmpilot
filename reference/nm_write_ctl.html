@@ -17,7 +17,7 @@ the actual column order of the dataset when input is given."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">nmpilot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.1.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -95,6 +95,10 @@ the actual column order of the dataset when <code>input</code> is given.</p>
 <span>  from <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  candidate <span class="op">=</span> <span class="fl">1L</span>,</span>
 <span>  conc_factor <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  lag <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  simulate <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  nsub <span class="op">=</span> <span class="fl">1L</span>,</span>
+<span>  sim_seed <span class="op">=</span> <span class="fl">12345L</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -162,7 +166,8 @@ from <code>input</code>; without <code>input</code>, standard names are used.</p
 <dd><p>Estimation method: <code>"FO"</code>, <code>"FOCE"</code>, <code>"FOCEI"</code>,
 <code>"LAPLACE"</code>, <code>"LAPLACEI"</code>, <code>"IMP"</code>, <code>"ITS"</code>, <code>"SAEM"</code> or <code>"BAYES"</code>.
 <code>$COVARIANCE</code> is added for FO, FOCE and Laplace methods. FO is written
-<code>METHOD=ZERO</code> (NONMEM does not accept <code>METHOD=FO</code>).</p></dd>
+<code>METHOD=ZERO</code> (NONMEM does not accept <code>METHOD=FO</code>). Ignored with
+<code>simulate = TRUE</code>.</p></dd>
 
 
 <dt id="arg-theta-init">theta_init<a class="anchor" aria-label="anchor" href="#arg-theta-init"></a></dt>
@@ -247,8 +252,9 @@ automatically.</p></dd>
 <code>transit_n</code>, <code>elimination</code>, <code>error</code>), the initial values (<code>theta_init</code>,
 <code>iiv</code>, <code>sigma_init</code>) and the dataset (<code>data</code>, <code>input</code>) of candidate
 <code>candidate</code> are used for every argument not given explicitly. A lag
-time of the candidate is not written (no <code>ALAG1</code> in this function): a
-message gives its value. When the structure is changed explicitly, only
+time of the candidate is written only with <code>lag = TRUE</code> (its value is
+then the initial value of <code>ALAG</code>); otherwise a message gives its value.
+When the structure is changed explicitly, only
 the initial values whose names exist in the new model are kept.</p></dd>
 
 
@@ -262,6 +268,32 @@ the scale is written <code>S = V/conc_factor</code> (e.g. 1000 for doses in mg,
 volumes in L and concentrations in ng/mL). Default 1 (<code>S = V</code>). With
 <code>from</code>, the <code>dose_conc_factor</code> of the suggestion is used, so that its
 initial values (volumes in L, KM in amount/L) match the DV units.</p></dd>
+
+
+<dt id="arg-lag">lag<a class="anchor" aria-label="anchor" href="#arg-lag"></a></dt>
+<dd><p>Logical. Add an absorption lag time (<code>ALAG1 = ALAG</code>, THETA
+<code>ALAG</code>, default initial value 0.5) for extravascular first-order or
+zero-order input. Not available for transit absorption or IV
+administration (error).</p></dd>
+
+
+<dt id="arg-simulate">simulate<a class="anchor" aria-label="anchor" href="#arg-simulate"></a></dt>
+<dd><p>Logical. If <code>TRUE</code>, a simulation control stream is
+written: <code>$SIMULATION (sim_seed) ONLYSIM SUBPROBLEMS=nsub</code> replaces
+<code>$ESTIMATION</code> and <code>$COVARIANCE</code>, the initial values of <code>$THETA</code>,
+<code>$OMEGA</code> and <code>$SIGMA</code> are the simulation values, <code>REP = IREP</code> is added
+to <code>$ERROR</code> and the <code>sdtab</code> table is replaced by a <code>simtab</code> table
+(<code>REP</code>, data items, <code>PRED</code>, <code>IPRED</code>; one header for all replicates).
+<code>patab</code> and <code>cotab</code> are kept.</p></dd>
+
+
+<dt id="arg-nsub">nsub<a class="anchor" aria-label="anchor" href="#arg-nsub"></a></dt>
+<dd><p>Number of simulated replicates (<code>SUBPROBLEMS</code>), with
+<code>simulate = TRUE</code>.</p></dd>
+
+
+<dt id="arg-sim-seed">sim_seed<a class="anchor" aria-label="anchor" href="#arg-sim-seed"></a></dt>
+<dd><p>Seed of <code>$SIMULATION</code>, with <code>simulate = TRUE</code>.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -283,7 +315,8 @@ stream lines, printed as text), invisibly when <code>file</code> is given.</p>
 <code>Q4</code> (names of the matching <code>ADVAN</code>);</p></li>
 <li><p>absorption: <code>KA</code> (first-order), <code>K0</code> (zero-order rate, <code>RATE = -1</code> in
 the dataset), <code>DUR</code> (zero-order duration D1, <code>RATE = -2</code> in the
-dataset), <code>MTT</code> (mean transit time).</p></li>
+dataset), <code>MTT</code> (mean transit time), <code>ALAG</code> (lag time, with
+<code>lag = TRUE</code>).</p></li>
 </ul><p>Combinations without an analytic solution (Michaelis-Menten elimination,
 transit compartments) are written with <code>$DES</code> and <code>ode_subroutine</code>, with
 <code>TOL=9</code> on the <code>$SUBROUTINES</code> line (NM-TRAN requires <code>TOL</code> for these
@@ -294,7 +327,7 @@ component absent from the chosen model is fixed to 0.</p>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="nm_ctl_check.html">nm_ctl_check()</a></code>, <code><a href="nm_ctl_mu.html">nm_ctl_mu()</a></code>, <code><a href="nm_ctl_iov.html">nm_ctl_iov()</a></code>, <code><a href="nm_ctl_m3.html">nm_ctl_m3()</a></code>,
-<code><a href="nm_suggest_model.html">nm_suggest_model()</a></code></p></div>
+<code><a href="nm_suggest_model.html">nm_suggest_model()</a></code>, <code><a href="nm_sim_library.html">nm_sim_library()</a></code></p></div>
     </div>
 
     <div class="section level2">
@@ -347,6 +380,52 @@ component absent from the chosen model is fixed to 0.</p>
 <span class="r-in"><span>             iiv <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>CL <span class="op">=</span> <span class="fl">30</span>, V1 <span class="op">=</span> <span class="fl">25</span>, V2 <span class="op">=</span> <span class="fl">20</span><span class="op">)</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="nm_ctl_check.html">nm_ctl_check</a></span><span class="op">(</span><span class="va">f</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [OK] Check - No obvious inconsistency found by the static checks.</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># First-order absorption with a lag time, simulation of 100 replicates</span></span></span>
+<span class="r-in"><span><span class="fu">nm_write_ctl</span><span class="op">(</span>lag <span class="op">=</span> <span class="cn">TRUE</span>, theta_init <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>ALAG <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span>, simulate <span class="op">=</span> <span class="cn">TRUE</span>, nsub <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $PROBLEM 1cpt EV SUB/TRANS abs=first-order+lag elim=linear simulation</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $INPUT ID TIME DV AMT EVID MDV CMT</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $DATA data.csv IGNORE=@</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $SUBROUTINES ADVAN2 TRANS2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $PK</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TVCL = THETA(1)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> CL = TVCL*EXP(ETA(1))</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TVV = THETA(2)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> V = TVV*EXP(ETA(2))</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TVKA = THETA(3)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> KA = TVKA*EXP(ETA(3))</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TVALAG = THETA(4)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ALAG = TVALAG*EXP(ETA(4))</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> S2 = V   ; scale: concentration in the central compartment</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ALAG1 = ALAG   ; absorption lag time (dose compartment)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $ERROR</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   IPRED = F</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   W     = SQRT(IPRED**2*SIGMA(1,1) + SIGMA(2,2))</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   IF (W.EQ.0) W = 1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   IRES  = DV - IPRED</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   IWRES = IRES/W</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Y     = IPRED + IPRED*ERR(1) + ERR(2)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   REP   = IREP</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $THETA ; initial estimates and bounds</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   (0, 5)  ; CL</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   (0, 50)  ; V</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   (0, 1)  ; KA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   (0, 0.5)  ; ALAG</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $OMEGA 0.039 ; ETA(CL)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $OMEGA 0.039 ; ETA(V)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $OMEGA 0.086 ; ETA(KA)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $OMEGA 0.086 ; ETA(ALAG)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $SIGMA 0 FIX ; ERR(1) proportional</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $SIGMA 0.01 ; ERR(2) additive</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $SIMULATION (12345) ONLYSIM SUBPROBLEMS=100</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $TABLE REP ID TIME AMT EVID MDV CMT DV PRED IPRED NOPRINT NOAPPEND ONEHEADERALL FILE=simtab</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $TABLE ID ETA1 ETA2 ETA3 ETA4 FIRSTONLY NOPRINT NOAPPEND ONEHEADER FILE=patab</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># From a data-driven suggestion</span></span></span>
 <span class="r-in"><span><span class="va">ex</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"example"</span>, <span class="st">"example_data.csv"</span>, package <span class="op">=</span> <span class="st">"nmpilot"</span><span class="op">)</span></span></span>

@@ -288,7 +288,7 @@ s
 #>    IIV (CV%): CL=32, V=35, KA=100 | SIGMA: prop=0.0377
 #>    expected precision: max RSE 57%, max eta-shrinkage 5.3%
 #>    hard to estimate: ALAG1 (expected RSE 57%)
-#>    note: ALAG1 = 0.0832 to add by hand (nm_write_ctl writes no lag time).
+#>    note: ALAG1 = 0.0832: nm_write_ctl(from = , lag = TRUE) writes it.
 #> 5. 2 cpt | first-order | linear | proportional error | score 0.026
 #>    THETA: CL=5.72, V2=29, Q=43, V3=12.6, KA=1.11
 #>    IIV (CV%): CL=32, V2=35, KA=100 | SIGMA: prop=0.0377
