@@ -63,13 +63,19 @@ r                        # OFV, BIC, ranks, Spearman correlation","available"
   s,                            # result of nm_suggest_model()
   covariates = c(""WT"", ""GENO"")  # covariate columns of the data set
 )","available"
-12,"ctl","3. Control streams","Write a control stream","nm_write_ctl","Writes a complete control stream for a compartmental PK model (1 to 3 compartments, IV or extravascular, first-order, zero-order or transit absorption, linear or Michaelis-Menten elimination), possibly from a candidate of nm_suggest_model().","# from candidate 1 of a suggestion
+12,"ctl","3. Control streams","Write a control stream","nm_write_ctl","Writes a complete control stream for a compartmental PK model (1 to 3 compartments, IV or extravascular, first-order, zero-order or transit absorption, linear or Michaelis-Menten elimination), possibly from a candidate of nm_suggest_model(). lag = TRUE adds an absorption lag time (first-order or zero-order input); simulate = TRUE writes a simulation control stream ($SIMULATION ONLYSIM, nsub replicates) instead of an estimation one.","# from candidate 1 of a suggestion
 nm_write_ctl(file.path(ex, ""run3.ctl""),  # file: control stream to write
              from      = s,              # result of nm_suggest_model()
              candidate = 1)              # candidate number in `from`
 # or from the dataset columns
 nm_write_ctl(input = file.path(ex, ""example_data.csv""),  # data set (or its column names)
-             error = ""combined"")   # ""additive"", ""proportional"" or ""combined""","available"
+             error = ""combined"")   # ""additive"", ""proportional"" or ""combined""
+# simulation control stream with an absorption lag time
+nm_write_ctl(file.path(ex, ""sim1.ctl""),  # file: control stream to write
+             input    = file.path(ex, ""example_data.csv""),  # data set (or its column names)
+             lag      = TRUE,   # ALAG1 = ALAG (first-order or zero-order input)
+             simulate = TRUE,   # $SIMULATION ONLYSIM instead of $ESTIMATION
+             nsub     = 100)    # number of simulated replicates","available"
 13,"ctl","3. Control streams","Static check","nm_ctl_check","Checks a control stream without NM-TRAN: THETA, ETA and EPS used without declaration, items missing from $INPUT, M3 requirements; optional line differences from a reference.","nm_ctl_check(
   file.path(ex, ""run2.ctl"")   # ctl: control stream (path or lines)
 )
@@ -98,11 +104,22 @@ nm_ctl_m3(ctl,
 nm_convert_ctl(
   ""C:/myproject/run_wings.ctl""   # ctl: Wings control stream with labels
 )                                # -> run_wings_converted.ctl","available"
-18,"run","4. Running NONMEM","Run one or several models","nm_run","Runs control streams with nmfe, without Wings or PsN, each in its own run directory; finished runs are skipped. n_cores runs several models at the same time.","log <- nm_run(
+38,"ctl","3. Control streams","Library of simulation models","nm_sim_library, plot.nm_sim_library, summary.nm_sim_library","Writes 109 simulation control streams ($SIMULATION ONLYSIM, $DES) covering common PK structures with 1 to 3 compartments (first-order, zero-order, transit, Savic, Weibull, saturable, sequential, mixed and dual absorption, lag times, enterohepatic recirculation, IV bolus and infusion, IV then oral; linear, Michaelis-Menten, mixed, auto-induction, TMDD, peripheral elimination, saturable binding, parent-metabolite), with their datasets and a catalogue; can run them with nm_run() and plot the mean simulated profiles.","lib <- nm_sim_library(
+  output_dir = file.path(ex, ""sim_library""),  # folder for control streams, datasets, catalogue
+  models     = c(""KA"", ""Savic transit""),      # run or family names (NULL: all 109 models)
+  params     = c(KA = 1.5),                   # typical values replacing the defaults
+  run        = TRUE,                          # launch the models with nm_run()
+  nmfe_path  = nmfe,                          # path of the nmfe launcher
+  n_cores    = 2                              # runs at the same time
+)
+plot(lib, group = ""PO | KA"", type = ""log"")  # mean profiles, one panel per dose
+head(summary(lib))                           # mean simulated concentrations","available"
+18,"run","4. Running NONMEM","Run one or several models","nm_run","Runs control streams with nmfe, without Wings or PsN, each in its own run directory; finished runs are skipped. n_cores runs several models at the same time. clean = TRUE (default) removes the NONMEM work files of finished runs and keeps results and tables.","log <- nm_run(
   ctl          = c(""run1.ctl"", ""run2.ctl""),  # control streams (relative to analysis_dir)
   nmfe_path    = nmfe,                       # path of the nmfe launcher
   analysis_dir = ex,                         # analysis folder (one subfolder per run)
-  n_cores      = 2                           # runs at the same time (""auto"", ""ask"")
+  n_cores      = 2,                          # runs at the same time (""auto"", ""ask"")
+  clean        = TRUE                        # remove NONMEM work files of finished runs
 )
 log[, c(""run"", ""action"", ""ofv"", ""min_ok"", ""cov_status"")]","available"
 19,"run","4. Running NONMEM","Number of cores available","nm_cores","Logical and physical cores of the computer and the number of simultaneous runs used by n_cores = ""auto"".","nm_cores()   # no argument: logical and physical cores of this computer","available"
