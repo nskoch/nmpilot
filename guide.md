@@ -17,7 +17,7 @@ earlier tasks of the guide.
 
 2\. Exploration & base model 4
 
-3\. Control streams 6
+3\. Control streams 7
 
 4\. Running NONMEM 2
 
@@ -64,6 +64,8 @@ Inter-occasion variability
 M3 method for BLQ data
 
 Convert a Wings label control stream
+
+Library of simulation models
 
 Run one or several models
 
@@ -317,7 +319,10 @@ Copy
 Writes a complete control stream for a compartmental PK model (1 to 3
 compartments, IV or extravascular, first-order, zero-order or transit
 absorption, linear or Michaelis-Menten elimination), possibly from a
-candidate of nm_suggest_model().
+candidate of nm_suggest_model(). lag = TRUE adds an absorption lag time
+(first-order or zero-order input); simulate = TRUE writes a simulation
+control stream (\$SIMULATION ONLYSIM, nsub replicates) instead of an
+estimation one.
 
 Help in R: `?nm_write_ctl`
 
@@ -330,6 +335,12 @@ Copy
     # or from the dataset columns
     nm_write_ctl(input = file.path(ex, "example_data.csv"),  # data set (or its column names)
                  error = "combined")   # "additive", "proportional" or "combined"
+    # simulation control stream with an absorption lag time
+    nm_write_ctl(file.path(ex, "sim1.ctl"),  # file: control stream to write
+                 input    = file.path(ex, "example_data.csv"),  # data set (or its column names)
+                 lag      = TRUE,   # ALAG1 = ALAG (first-order or zero-order input)
+                 simulate = TRUE,   # $SIMULATION ONLYSIM instead of $ESTIMATION
+                 nsub     = 100)    # number of simulated replicates
 
 ## Static check
 
@@ -423,13 +434,43 @@ Copy
       "C:/myproject/run_wings.ctl"   # ctl: Wings control stream with labels
     )                                # -> run_wings_converted.ctl
 
+## Library of simulation models
+
+`nm_sim_library` `plot.nm_sim_library` `summary.nm_sim_library`
+
+Writes 109 simulation control streams (\$SIMULATION ONLYSIM, \$DES)
+covering common PK structures with 1 to 3 compartments (first-order,
+zero-order, transit, Savic, Weibull, saturable, sequential, mixed and
+dual absorption, lag times, enterohepatic recirculation, IV bolus and
+infusion, IV then oral; linear, Michaelis-Menten, mixed, auto-induction,
+TMDD, peripheral elimination, saturable binding, parent-metabolite),
+with their datasets and a catalogue; can run them with nm_run() and plot
+the mean simulated profiles.
+
+Help in R: `?nm_sim_library`, `?plot.nm_sim_library`,
+`?summary.nm_sim_library`
+
+Copy
+
+    lib <- nm_sim_library(
+      output_dir = file.path(ex, "sim_library"),  # folder for control streams, datasets, catalogue
+      models     = c("KA", "Savic transit"),      # run or family names (NULL: all 109 models)
+      params     = c(KA = 1.5),                   # typical values replacing the defaults
+      run        = TRUE,                          # launch the models with nm_run()
+      nmfe_path  = nmfe,                          # path of the nmfe launcher
+      n_cores    = 2                              # runs at the same time
+    )
+    plot(lib, group = "PO | KA", type = "log")  # mean profiles, one panel per dose
+    head(summary(lib))                           # mean simulated concentrations
+
 ## Run one or several models
 
 `nm_run`
 
 Runs control streams with nmfe, without Wings or PsN, each in its own
 run directory; finished runs are skipped. n_cores runs several models at
-the same time.
+the same time. clean = TRUE (default) removes the NONMEM work files of
+finished runs and keeps results and tables.
 
 Help in R: `?nm_run`
 
@@ -439,7 +480,8 @@ Copy
       ctl          = c("run1.ctl", "run2.ctl"),  # control streams (relative to analysis_dir)
       nmfe_path    = nmfe,                       # path of the nmfe launcher
       analysis_dir = ex,                         # analysis folder (one subfolder per run)
-      n_cores      = 2                           # runs at the same time ("auto", "ask")
+      n_cores      = 2,                          # runs at the same time ("auto", "ask")
+      clean        = TRUE                        # remove NONMEM work files of finished runs
     )
     log[, c("run", "action", "ofv", "min_ok", "cov_status")]
 
