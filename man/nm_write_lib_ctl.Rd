@@ -12,6 +12,7 @@ nm_write_lib_ctl(
   rate = NULL,
   drop = NULL,
   theta_init = NULL,
+  theta_fix = NULL,
   omega = 0.09,
   error = c("combined", "proportional", "additive"),
   sigma = c(prop = 0.0225, add = 0.0025),
@@ -45,6 +46,11 @@ the rate columns are dropped.}
 \item{theta_init}{Named initial values of the structural parameters
 (names as in the catalogue column \code{parameters}); default: typical
 values of the library.}
+
+\item{theta_fix}{Names of structural parameters whose \verb{$THETA} is fixed
+(\code{FIX}) at its initial value (\code{theta_init}, otherwise the typical value
+of the library), e.g. \code{"FM"} for a parent-metabolite structure. Their
+ETA is kept.}
 
 \item{omega}{Variance of the ETAs: one value for all, or a named vector
 by parameter (missing parameters keep 0.09).}
@@ -116,8 +122,8 @@ functions, written for a single dose at time 0.
 Parent-metabolite structures: when only the parent and the metabolite are
 measured (no dose of metabolite), the fraction metabolised \code{FM} and the
 metabolite volume \code{VM} cannot be estimated separately (only their ratio
-is identifiable). Fix one of them (e.g. \code{FM}) in the control stream
-(\code{FIX} on its \verb{$THETA} line) or bring external information.
+is identifiable): fix one of them, e.g. \code{theta_fix = "FM"}, or bring
+external information.
 
 Other structures assume as in the library a single dose at time 0
 (enterohepatic recirculation: gallbladder emptied at 4 h and 10 h).

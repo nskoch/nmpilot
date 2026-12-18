@@ -52,8 +52,8 @@
 #' Parent-metabolite structures: when only the parent and the metabolite are
 #' measured (no dose of metabolite), the fraction metabolised `FM` and the
 #' metabolite volume `VM` cannot be estimated separately (only their ratio
-#' is identifiable). Fix one of them (e.g. `FM`) in the control stream
-#' (`FIX` on its `$THETA` line) or bring external information.
+#' is identifiable): fix one of them, e.g. `theta_fix = "FM"`, or bring
+#' external information.
 #'
 #' Other structures assume as in the library a single dose at time 0
 #' (enterohepatic recirculation: gallbladder emptied at 4 h and 10 h).
@@ -74,6 +74,10 @@
 #' @param theta_init Named initial values of the structural parameters
 #'   (names as in the catalogue column `parameters`); default: typical
 #'   values of the library.
+#' @param theta_fix Names of structural parameters whose `$THETA` is fixed
+#'   (`FIX`) at its initial value (`theta_init`, otherwise the typical value
+#'   of the library), e.g. `"FM"` for a parent-metabolite structure. Their
+#'   ETA is kept.
 #' @param omega Variance of the ETAs: one value for all, or a named vector
 #'   by parameter (missing parameters keep 0.09).
 #' @param error `"combined"` (default), `"proportional"` or `"additive"`;
@@ -118,6 +122,7 @@ nm_write_lib_ctl <- function(structure,
                              rate = NULL,
                              drop = NULL,
                              theta_init = NULL,
+                             theta_fix = NULL,
                              omega = 0.09,
                              error = c("combined", "proportional", "additive"),
                              sigma = c(prop = 0.0225, add = 0.0025),
@@ -167,6 +172,15 @@ nm_write_lib_ctl <- function(structure,
     if (length(lg) && any(theta_init[lg] >= 1)) stop("Fractions (", paste(lg, collapse = ", "),
                                                      ") must be below 1.")
     for (p in names(theta_init)) tv[[p]][1] <- theta_init[[p]]
+  }
+  if (!is.null(theta_fix)) {
+    if (!is.character(theta_fix) || anyNA(theta_fix))
+      stop("`theta_fix` must be a character vector of parameter names.")
+    bad <- setdiff(theta_fix, pars)
+    if (length(bad)) stop("`theta_fix`: parameter(s) not in ", structure, ": ",
+                          paste(bad, collapse = ", "), ". Parameters: ",
+                          paste(pars, collapse = ", "), ".")
+    if (simulate) message("`theta_fix` has no effect on a simulation control stream.")
   }
   om <- stats::setNames(rep(0.09, length(pars)), pars)
   if (!is.numeric(omega) || any(!is.finite(omega) | omega < 0))
@@ -235,6 +249,7 @@ nm_write_lib_ctl <- function(structure,
   # ---- $THETA, $OMEGA, $SIGMA -------------------------------------------------------------
   th <- vapply(pars, function(p) {
     v <- g(tv[[p]][1]); u <- tv[[p]][2]
+    if (p %in% theta_fix && !simulate) paste0("$THETA ", v, " FIX   ; ", p, " (", u, ")") else
     if (p %in% .nm_sim_logit) paste0("$THETA (0, ", v, ", 1)   ; ", p, " (", u, ")")
     else paste0("$THETA (0, ", v, ")   ; ", p, " (", u, ")")
   }, character(1), USE.NAMES = FALSE)

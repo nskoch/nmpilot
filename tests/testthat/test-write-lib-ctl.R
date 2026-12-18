@@ -87,3 +87,18 @@ test_that("needed columns and wrong arguments are reported", {
                         verbose = FALSE)
   expect_true(all(c("$INPUT ID TIME AMT DV MDV EVID NAME=DROP", "$DATA data.csv IGNORE=#") %in% x))
 })
+
+test_that("theta_fix fixes a THETA at its initial value", {
+  cols <- c("ID", "TIME", "AMT", "RIV", "DV", "MDV", "EVID", "CMT", "DVID", "DOSE")
+  x <- nm_write_lib_ctl("iv_metab_1cpt", data = cols, theta_fix = "FM", verbose = FALSE)
+  expect_true("$THETA 0.5 FIX   ; FM (fraction)" %in% x)
+  expect_true("$THETA (0, 30)   ; VM (L)" %in% x)
+  expect_false(any(nm_ctl_check(x)$level == "ERROR"))
+  y <- nm_write_lib_ctl("iv_metab_1cpt", data = cols, theta_fix = "FM",
+                        theta_init = c(FM = 0.3), verbose = FALSE)
+  expect_true("$THETA 0.3 FIX   ; FM (fraction)" %in% y)
+  expect_error(nm_write_lib_ctl("iv_metab_1cpt", data = cols, theta_fix = "XX"), "not in iv_metab_1cpt")
+  expect_message(z <- nm_write_lib_ctl("iv_metab_1cpt", data = cols, theta_fix = "FM",
+                                       simulate = TRUE, verbose = FALSE), "no effect")
+  expect_false(any(grepl("FIX", z)))
+})

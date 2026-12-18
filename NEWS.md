@@ -12,6 +12,10 @@
   with NONMEM 7.6: simulated data identical to `nm_sim_library()` for the 109
   structures; 1 083 of 1 090 estimations of simulated replicates completed.
 
+* `nm_write_lib_ctl()`: argument `theta_fix` to fix structural parameters
+  at their initial value (e.g. `theta_fix = "FM"` for parent-metabolite
+  structures, where `FM` and `VM` cannot be estimated separately).
+
 # nmpilot 0.9.2
 
 * New function `nm_sim_library()`: writes a library of 109 NONMEM simulation
