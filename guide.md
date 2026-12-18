@@ -17,7 +17,7 @@ earlier tasks of the guide.
 
 2\. Exploration & base model 4
 
-3\. Control streams 7
+3\. Control streams 8
 
 4\. Running NONMEM 2
 
@@ -66,6 +66,8 @@ M3 method for BLQ data
 Convert a Wings label control stream
 
 Library of simulation models
+
+Control stream for a structure of the library
 
 Run one or several models
 
@@ -462,6 +464,31 @@ Copy
     )
     plot(lib, group = "PO | KA", type = "log")  # mean profiles, one panel per dose
     head(summary(lib))                           # mean simulated concentrations
+
+## Control stream for a structure of the library
+
+`nm_write_lib_ctl`
+
+Writes an estimation (default) or simulation control stream, for your
+own dataset, of any of the 109 structures of nm_sim_library() (mixed,
+sequential or dual absorption, Savic, Weibull, enterohepatic
+recirculation, TMDD, auto-induction, parent-metabolite, IV then
+oral...), chosen by its run name in the catalogue. The columns needed by
+the structure are checked.
+
+Help in R: `?nm_write_lib_ctl`
+
+Copy
+
+    lib <- nm_sim_library()                     # catalogue of the 109 structures
+    head(lib$catalogue[, c("run", "description")])
+    nm_write_lib_ctl(
+      structure   = "po_ka_alag_1cpt",            # run name in the catalogue
+      output_file = file.path(ex, "lib1.ctl"),    # control stream to write
+      data        = file.path(ex, "example_data.csv"),  # dataset (columns of $INPUT)
+      error       = "combined",                   # residual error model
+      method      = "FOCEI"                       # estimation method
+    )
 
 ## Run one or several models
 

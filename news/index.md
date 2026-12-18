@@ -1,5 +1,25 @@
 # Changelog
 
+## nmpilot (development version)
+
+- New function
+  [`nm_write_lib_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_write_lib_ctl.md):
+  estimation (default) or simulation control stream, for your own
+  dataset, of any of the 109 structures of
+  [`nm_sim_library()`](https://nskoch.github.io/nmpilot/reference/nm_sim_library.md)
+  (chosen by its run name in the catalogue). The model code is the code
+  of the library; `$INPUT` follows the columns of the dataset, and the
+  columns needed by the structure (rate column, `CMT`, `DVID`, `DOSE`)
+  are checked. Initial values, IIV, residual error (combined,
+  proportional or additive), estimation method (FOCEI, FOCE, IMP, SAEM)
+  and NPDE can be chosen; `sdtab` and `patab` tables; FOCE, FOCEI and
+  IMP are written with `NOABORT`.
+  [`nm_write_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_write_ctl.md)
+  is unchanged. Validated with NONMEM 7.6: simulated data identical to
+  [`nm_sim_library()`](https://nskoch.github.io/nmpilot/reference/nm_sim_library.md)
+  for the 109 structures; 1 083 of 1 090 estimations of simulated
+  replicates completed.
+
 ## nmpilot 0.9.2
 
 - New function

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nmpilot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.2.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -38,6 +38,10 @@
       <small>Source: <a href="https://github.com/nskoch/nmpilot/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="nmpilot-development-version">nmpilot (development version)<a class="anchor" aria-label="anchor" href="#nmpilot-development-version"></a></h2>
+<ul><li>New function <code><a href="../reference/nm_write_lib_ctl.html">nm_write_lib_ctl()</a></code>: estimation (default) or simulation control stream, for your own dataset, of any of the 109 structures of <code><a href="../reference/nm_sim_library.html">nm_sim_library()</a></code> (chosen by its run name in the catalogue). The model code is the code of the library; <code>$INPUT</code> follows the columns of the dataset, and the columns needed by the structure (rate column, <code>CMT</code>, <code>DVID</code>, <code>DOSE</code>) are checked. Initial values, IIV, residual error (combined, proportional or additive), estimation method (FOCEI, FOCE, IMP, SAEM) and NPDE can be chosen; <code>sdtab</code> and <code>patab</code> tables; FOCE, FOCEI and IMP are written with <code>NOABORT</code>. <code><a href="../reference/nm_write_ctl.html">nm_write_ctl()</a></code> is unchanged. Validated with NONMEM 7.6: simulated data identical to <code><a href="../reference/nm_sim_library.html">nm_sim_library()</a></code> for the 109 structures; 1 083 of 1 090 estimations of simulated replicates completed.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.9.2" id="nmpilot-092">nmpilot 0.9.2<a class="anchor" aria-label="anchor" href="#nmpilot-092"></a></h2>
 <ul><li><p>New function <code><a href="../reference/nm_sim_library.html">nm_sim_library()</a></code>: writes a library of 109 NONMEM simulation control streams (<code>$SIMULATION ONLYSIM</code>, <code>$DES</code>, <code>ADVAN13 TOL=9</code>) with 1, 2 and 3 compartments: first-order, zero-order (duration or rate), transit, Savic, Weibull, saturable, sequential, mixed and dual absorption, lag times, enterohepatic recirculation, IV bolus and infusion, IV then oral dose in the same subject; linear, Michaelis-Menten, mixed, auto-induction, TMDD (QSS), peripheral elimination, saturable protein binding, parent-metabolite. Also writes the datasets used (<code>sim.csv</code>, <code>sim_lib.csv</code>, <code>sim_split.csv</code>, <code>sim_metab.csv</code>, <code>sim_ivpo.csv</code>) and a catalogue (<code>catalogue_models.csv</code>). Models, typical values, design (doses, subjects per dose, times), replicates, seed, IIV and residual variances can be changed. An existing identical file is left as it is; a different one is replaced only with <code>overwrite = TRUE</code>. <code>run = TRUE</code> launches the models with <code><a href="../reference/nm_run.html">nm_run()</a></code>; <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns the mean simulated concentrations and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws them (one panel per dose, at most 5 curves per figure).</p></li>

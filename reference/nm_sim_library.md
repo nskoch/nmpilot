@@ -213,8 +213,11 @@ after changing a model, delete its `<run>.reg` folder.
 
 ## See also
 
+[`nm_write_lib_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_write_lib_ctl.md)
+(estimation or simulation control stream of a structure of the library
+for your own dataset),
 [`nm_write_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_write_ctl.md)
-(`simulate = TRUE`) for one model with your own dataset,
+(`simulate = TRUE`),
 [`nm_run()`](https://nskoch.github.io/nmpilot/reference/nm_run.md).
 
 ## Examples
