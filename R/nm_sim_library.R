@@ -100,17 +100,11 @@
   paste("$INPUT", paste(out, collapse = " "))
 }
 
-# Lines of one control stream.
-.nm_sim_ctl_lines <- function(run, desc, data, rate_col, comps, pars, pk_extra, des,
-                              err, metab, s) {
-  g <- .nm_sim_g; lpad <- .nm_sim_lpad
-  L <- c(paste("$PROBLEM", desc),
-         "; Simulation only: typical values = $THETA, IIV = $OMEGA, residual = $SIGMA",
-         "; Units: dose mg, time h, volume L, concentration mg/L",
-         .nm_sim_input_line(data, rate_col),
-         paste0("$DATA ", data, " IGNORE=@"),
-         "$SUBROUTINES ADVAN13 TOL=9",
-         "$MODEL")
+# $SUBROUTINES to the first lines of $ERROR (IPRED), shared by
+# nm_sim_library() and nm_write_lib_ctl().
+.nm_sim_body <- function(comps, pars, pk_extra, des, err) {
+  lpad <- .nm_sim_lpad
+  L <- c("$SUBROUTINES ADVAN13 TOL=9", "$MODEL")
   for (cp in comps) {
     opt <- if (nzchar(cp[2])) paste0(",", gsub(" ", ",", cp[2])) else ""
     L <- c(L, paste0("  COMP=(", cp[1], opt, ")"))
@@ -127,15 +121,29 @@
              paste0("  ", lpad(p, 7), "= TV", p, "*EXP(ETA(", i, "))"))
     }
   }
-  L <- c(L, if (length(pk_extra)) paste0("  ", pk_extra),
-         "", "$DES", paste0("  ", des), "", "$ERROR", paste0("  ", err))
-  if (metab) {
-    L <- c(L, "  IF (DVID.EQ.2) THEN", "    Y = IPRED*(1 + EPS(3)) + EPS(4)",
-           "  ELSE", "    Y = IPRED*(1 + EPS(1)) + EPS(2)", "  ENDIF")
-  } else {
-    L <- c(L, "  Y     = IPRED*(1 + EPS(1)) + EPS(2)")
-  }
-  L <- c(L, "  REP   = IREP", "")
+  c(L, if (length(pk_extra)) paste0("  ", pk_extra),
+    "", "$DES", paste0("  ", des), "", "$ERROR", paste0("  ", err))
+}
+
+# Y with the combined residual error (EPS(3) and EPS(4) for the metabolite).
+.nm_sim_y_lines <- function(metab) {
+  if (metab) c("  IF (DVID.EQ.2) THEN", "    Y = IPRED*(1 + EPS(3)) + EPS(4)",
+               "  ELSE", "    Y = IPRED*(1 + EPS(1)) + EPS(2)", "  ENDIF")
+  else "  Y     = IPRED*(1 + EPS(1)) + EPS(2)"
+}
+
+# Lines of one control stream.
+.nm_sim_ctl_lines <- function(run, desc, data, rate_col, comps, pars, pk_extra, des,
+                              err, metab, s) {
+  g <- .nm_sim_g
+  L <- c(paste("$PROBLEM", desc),
+         "; Simulation only: typical values = $THETA, IIV = $OMEGA, residual = $SIGMA",
+         "; Units: dose mg, time h, volume L, concentration mg/L",
+         .nm_sim_input_line(data, rate_col),
+         paste0("$DATA ", data, " IGNORE=@"),
+         .nm_sim_body(comps, pars, pk_extra, des, err),
+         .nm_sim_y_lines(metab),
+         "  REP   = IREP", "")
   for (p in pars) {
     v <- g(s$tv[[p]][1]); u <- s$tv[[p]][2]
     L <- c(L, if (p %in% .nm_sim_logit) paste0("$THETA (0, ", v, ", 1)   ; ", p, " (", u, ")")
@@ -204,7 +212,9 @@
     models[[run]] <<- list(
       lines = .nm_sim_ctl_lines(run, desc, data, rate_col, comps, pars, pk_extra, des,
                                 err, metab, s),
-      data = data, meta = meta)
+      data = data, meta = meta,
+      parts = list(desc = desc, data = data, rate_col = rate_col, comps = comps,
+                   pars = pars, pk_extra = pk_extra, des = des, err = err, metab = metab))
   }
   meta_row <- function(point, family, route, absorption, n, elimination, special = "",
                        n_transit = 0, plot_group = family) {
@@ -616,8 +626,9 @@
 #'   (status of each written file: `"written"` or `"identical"`) and
 #'   `run_log` (the [nm_run()] log, or `NULL`).
 #'
-#' @seealso [nm_write_ctl()] (`simulate = TRUE`) for one model with your own
-#'   dataset, [nm_run()].
+#' @seealso [nm_write_lib_ctl()] (estimation or simulation control stream of
+#'   a structure of the library for your own dataset), [nm_write_ctl()]
+#'   (`simulate = TRUE`), [nm_run()].
 #'
 #' @examples
 #' lib <- nm_sim_library()                  # the 109 models, nothing written

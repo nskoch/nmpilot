@@ -114,6 +114,15 @@ nm_convert_ctl(
 )
 plot(lib, group = ""PO | KA"", type = ""log"")  # mean profiles, one panel per dose
 head(summary(lib))                           # mean simulated concentrations","available"
+39,"ctl","3. Control streams","Control stream for a structure of the library","nm_write_lib_ctl","Writes an estimation (default) or simulation control stream, for your own dataset, of any of the 109 structures of nm_sim_library() (mixed, sequential or dual absorption, Savic, Weibull, enterohepatic recirculation, TMDD, auto-induction, parent-metabolite, IV then oral...), chosen by its run name in the catalogue. The columns needed by the structure are checked.","lib <- nm_sim_library()                     # catalogue of the 109 structures
+head(lib$catalogue[, c(""run"", ""description"")])
+nm_write_lib_ctl(
+  structure   = ""po_ka_alag_1cpt"",            # run name in the catalogue
+  output_file = file.path(ex, ""lib1.ctl""),    # control stream to write
+  data        = file.path(ex, ""example_data.csv""),  # dataset (columns of $INPUT)
+  error       = ""combined"",                   # residual error model
+  method      = ""FOCEI""                       # estimation method
+)","available"
 18,"run","4. Running NONMEM","Run one or several models","nm_run","Runs control streams with nmfe, without Wings or PsN, each in its own run directory; finished runs are skipped. n_cores runs several models at the same time. clean = TRUE (default) removes the NONMEM work files of finished runs and keeps results and tables.","log <- nm_run(
   ctl          = c(""run1.ctl"", ""run2.ctl""),  # control streams (relative to analysis_dir)
   nmfe_path    = nmfe,                       # path of the nmfe launcher

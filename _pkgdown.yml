@@ -34,6 +34,7 @@ reference:
   contents:
   - nm_write_ctl
   - nm_sim_library
+  - nm_write_lib_ctl
   - nm_ctl_check
   - nm_ctl_mu
   - nm_ctl_iov

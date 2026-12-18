@@ -170,6 +170,7 @@ head(summary(lib))                           # mean concentrations
 }
 }
 \seealso{
-\code{\link[=nm_write_ctl]{nm_write_ctl()}} (\code{simulate = TRUE}) for one model with your own
-dataset, \code{\link[=nm_run]{nm_run()}}.
+\code{\link[=nm_write_lib_ctl]{nm_write_lib_ctl()}} (estimation or simulation control stream of
+a structure of the library for your own dataset), \code{\link[=nm_write_ctl]{nm_write_ctl()}}
+(\code{simulate = TRUE}), \code{\link[=nm_run]{nm_run()}}.
 }
