@@ -83,6 +83,7 @@ covariates, MU referencing, IOV or BLQ data, use <code><a href="nm_write_ctl.htm
 <span>  rate <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  drop <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  theta_init <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  theta_fix <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  omega <span class="op">=</span> <span class="fl">0.09</span>,</span>
 <span>  error <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"combined"</span>, <span class="st">"proportional"</span>, <span class="st">"additive"</span><span class="op">)</span>,</span>
 <span>  sigma <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>prop <span class="op">=</span> <span class="fl">0.0225</span>, add <span class="op">=</span> <span class="fl">0.0025</span><span class="op">)</span>,</span>
@@ -133,6 +134,13 @@ the rate columns are dropped.</p></dd>
 <dd><p>Named initial values of the structural parameters
 (names as in the catalogue column <code>parameters</code>); default: typical
 values of the library.</p></dd>
+
+
+<dt id="arg-theta-fix">theta_fix<a class="anchor" aria-label="anchor" href="#arg-theta-fix"></a></dt>
+<dd><p>Names of structural parameters whose <code>$THETA</code> is fixed
+(<code>FIX</code>) at its initial value (<code>theta_init</code>, otherwise the typical value
+of the library), e.g. <code>"FM"</code> for a parent-metabolite structure. Their
+ETA is kept.</p></dd>
 
 
 <dt id="arg-omega">omega<a class="anchor" aria-label="anchor" href="#arg-omega"></a></dt>
@@ -207,8 +215,8 @@ functions, written for a single dose at time 0.</p></li>
 </ul><p>Parent-metabolite structures: when only the parent and the metabolite are
 measured (no dose of metabolite), the fraction metabolised <code>FM</code> and the
 metabolite volume <code>VM</code> cannot be estimated separately (only their ratio
-is identifiable). Fix one of them (e.g. <code>FM</code>) in the control stream
-(<code>FIX</code> on its <code>$THETA</code> line) or bring external information.</p>
+is identifiable): fix one of them, e.g. <code>theta_fix = "FM"</code>, or bring
+external information.</p>
 <p>Other structures assume as in the library a single dose at time 0
 (enterohepatic recirculation: gallbladder emptied at 4 h and 10 h).
 Units: dose mg, time h, volume L, concentration mg/L (default initial
@@ -300,7 +308,7 @@ datasets), <code><a href="nm_write_ctl.html">nm_write_ctl()</a></code>, <code><a
 <span class="r-in"><span><span class="fu">nm_write_lib_ctl</span><span class="op">(</span><span class="st">"po_mixed_1cpt"</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">d</span>, <span class="st">"sim_mixed.ctl"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                 data <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">d</span>, <span class="st">"sim_split.csv"</span><span class="op">)</span>, theta_init <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>FR <span class="op">=</span> <span class="fl">0.4</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                 error <span class="op">=</span> <span class="st">"proportional"</span>, simulate <span class="op">=</span> <span class="cn">TRUE</span>, nsub <span class="op">=</span> <span class="fl">50</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Control stream written: /tmp/RtmpwtqOck/libctl1bff7e5c11f9/sim_mixed.ctl</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Control stream written: /tmp/RtmpwXQ2bQ/libctl1b22dde30a1/sim_mixed.ctl</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">d</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>

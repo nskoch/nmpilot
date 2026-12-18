@@ -25,6 +25,7 @@ nm_write_lib_ctl(
   rate = NULL,
   drop = NULL,
   theta_init = NULL,
+  theta_fix = NULL,
   omega = 0.09,
   error = c("combined", "proportional", "additive"),
   sigma = c(prop = 0.0225, add = 0.0025),
@@ -75,6 +76,13 @@ nm_write_lib_ctl(
   Named initial values of the structural parameters (names as in the
   catalogue column `parameters`); default: typical values of the
   library.
+
+- theta_fix:
+
+  Names of structural parameters whose `$THETA` is fixed (`FIX`) at its
+  initial value (`theta_init`, otherwise the typical value of the
+  library), e.g. `"FM"` for a parent-metabolite structure. Their ETA is
+  kept.
 
 - omega:
 
@@ -154,8 +162,8 @@ more:
 Parent-metabolite structures: when only the parent and the metabolite
 are measured (no dose of metabolite), the fraction metabolised `FM` and
 the metabolite volume `VM` cannot be estimated separately (only their
-ratio is identifiable). Fix one of them (e.g. `FM`) in the control
-stream (`FIX` on its `$THETA` line) or bring external information.
+ratio is identifiable): fix one of them, e.g. `theta_fix = "FM"`, or
+bring external information.
 
 Other structures assume as in the library a single dose at time 0
 (enterohepatic recirculation: gallbladder emptied at 4 h and 10 h).
@@ -250,6 +258,6 @@ ctl
 nm_write_lib_ctl("po_mixed_1cpt", file.path(d, "sim_mixed.ctl"),
                  data = file.path(d, "sim_split.csv"), theta_init = c(FR = 0.4),
                  error = "proportional", simulate = TRUE, nsub = 50)
-#> Control stream written: /tmp/RtmpwtqOck/libctl1bff7e5c11f9/sim_mixed.ctl
+#> Control stream written: /tmp/RtmpwXQ2bQ/libctl1b22dde30a1/sim_mixed.ctl
 unlink(d, recursive = TRUE)
 ```

@@ -20,6 +20,11 @@
   for the 109 structures; 1 083 of 1 090 estimations of simulated
   replicates completed.
 
+- [`nm_write_lib_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_write_lib_ctl.md):
+  argument `theta_fix` to fix structural parameters at their initial
+  value (e.g. `theta_fix = "FM"` for parent-metabolite structures, where
+  `FM` and `VM` cannot be estimated separately).
+
 ## nmpilot 0.9.2
 
 - New function
