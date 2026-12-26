@@ -1,4 +1,4 @@
-# nmpilot (development version)
+# nmpilot 0.9.3
 
 * New function `nm_write_lib_ctl()`: estimation (default) or simulation
   control stream, for your own dataset, of any of the 109 structures of
@@ -8,9 +8,26 @@
   `DVID`, `DOSE`) are checked. Initial values, IIV, residual error
   (combined, proportional or additive), estimation method (FOCEI, FOCE, IMP,
   SAEM) and NPDE can be chosen; `sdtab` and `patab` tables; FOCE, FOCEI and
-  IMP are written with `NOABORT`. `nm_write_ctl()` is unchanged. Validated
-  with NONMEM 7.6: simulated data identical to `nm_sim_library()` for the 109
-  structures; 1 083 of 1 090 estimations of simulated replicates completed.
+  IMP are written with `NOABORT`. `nm_write_ctl()` is unchanged.
+
+* Validation of `nm_write_lib_ctl()` with NONMEM 7.6 (December 2026):
+  - simulation: data simulated with the control streams identical to
+    `nm_sim_library()` for the 109 structures;
+  - re-estimation of 10 simulated replicates per structure, design of
+    `nm_sim_library()`: 1 083 of 1 090 estimations completed; 76 of the 109
+    structures recover their parameters (at least half of the replicates
+    accepted, median relative error within 30 % for every estimated THETA);
+  - re-estimation of the 33 other structures with a richer design (doses
+    10, 100, 500 and 2000, 20 subjects per dose, 26 sampling times; `FM`
+    fixed for parent-metabolite structures): 26 more structures recover
+    their parameters, 102 of 109 in total;
+  - the 7 remaining structures are `iv_autoind_3cpt` (median error of
+    `KENZ` 30.1 %), `po_ehc_2cpt` (only 4 of 10 replicates accepted),
+    `po_savic_3cpt`, `po_tr1_mm_2cpt`, `po_tr1_mm_3cpt`, `po_tr2_mm_3cpt`
+    and `po_tr3_mm_3cpt` (median errors of 43 to 57 % on `V1`, `VMAX` or
+    `KM`): transit or Savic absorption combined with Michaelis-Menten
+    elimination or three compartments, whose parameters are poorly
+    identifiable from such data.
 
 * `nm_write_lib_ctl()`: argument `theta_fix` to fix structural parameters
   at their initial value (e.g. `theta_fix = "FM"` for parent-metabolite
