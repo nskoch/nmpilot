@@ -16,6 +16,8 @@ nm_sim_library(
     24),
   nsub = 100L,
   seed = 20261212L,
+  n_doses = 1L,
+  ii = 24,
   omega = 0.09,
   sigma = c(prop = 0.0225, add = 0.0025),
   write = !is.null(output_dir),
@@ -46,11 +48,23 @@ defaults (names as in the catalogue column \code{parameters}).}
 \item{n_per_dose}{Number of subjects per dose.}
 
 \item{times}{Observation times (h), from 0; the first one is a pre-dose
-sample. Must be below 168 h (oral dose of the IV + oral design).}
+sample. With a single dose, they must be below 168 h (oral dose of the
+IV + oral design). With repeated doses, they are counted from the first
+dose; an observation at a dose time is taken before the dose (trough).}
 
 \item{nsub}{Number of simulated replicates (\code{SUBPROBLEMS}).}
 
 \item{seed}{Seed of \verb{$SIMULATION} (the same for every model).}
+
+\item{n_doses}{Number of doses per subject (default 1). With more than one
+dose, the doses are given at 0, \code{ii}, 2 \code{ii}... Not available for the
+structures written for a single dose at time 0: Savic and Weibull input
+functions (\verb{po_savic_*}, \verb{po_weibull_*}), enterohepatic recirculation
+(\verb{po_ehc_*}) and the IV then oral design (\verb{ivpo_*}), which give an error.
+For Michaelis-Menten elimination, keep the dosing rate (dose/\code{ii}) below
+\code{VMAX}, otherwise the drug accumulates without limit.}
+
+\item{ii}{Interval between doses (h), with \code{n_doses > 1} (default 24).}
 
 \item{omega}{Variance of every ETA.}
 
@@ -121,7 +135,7 @@ fractions \code{FR}, \code{FM}, \code{FBIO}), all with the variance \code{omega}
 error is combined. Parameters shared by several models have the same
 typical values (e.g. \code{VMAX/KM = CL}), so that the profiles can be
 compared. The design has \code{n_per_dose} subjects per dose, one dose at time
-0 and observations at \code{times}.
+0 (or \code{n_doses} doses every \code{ii} hours) and observations at \code{times}.
 
 Datasets written (only those used by the selected models): \code{sim.csv}
 (set 0), \code{sim_lib.csv}, \code{sim_split.csv} (dose split between two

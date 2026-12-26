@@ -14,9 +14,11 @@ nm_write_lib_ctl(
   theta_init = NULL,
   theta_fix = NULL,
   omega = 0.09,
+  iiv = NULL,
   error = c("combined", "proportional", "additive"),
   sigma = c(prop = 0.0225, add = 0.0025),
-  method = c("FOCEI", "FOCE", "IMP", "SAEM"),
+  method = c("FOCEI", "FOCE", "IMP", "SAEM", "SAEM_IMP"),
+  tol = 9L,
   npde = TRUE,
   simulate = FALSE,
   nsub = 1L,
@@ -55,15 +57,28 @@ ETA is kept.}
 \item{omega}{Variance of the ETAs: one value for all, or a named vector
 by parameter (missing parameters keep 0.09).}
 
+\item{iiv}{Names of the parameters that keep an interindividual
+variability; the ETAs of the other parameters are written
+\verb{$OMEGA 0 FIX}. \code{NULL} (default): every parameter has an ETA. Fewer
+ETAs often help when the structure has many parameters and the data are
+limited (e.g. \code{iiv = c("CL", "V1", "KA")}).}
+
 \item{error}{\code{"combined"} (default), \code{"proportional"} or \code{"additive"};
 the absent component is fixed to 0.}
 
 \item{sigma}{Named initial residual variances \code{c(prop = , add = )}.}
 
-\item{method}{\code{"FOCEI"} (default), \code{"FOCE"}, \code{"IMP"} or \code{"SAEM"};
+\item{method}{\code{"FOCEI"} (default), \code{"FOCE"}, \code{"IMP"}, \code{"SAEM"} or
+\code{"SAEM_IMP"} (SAEM, then an IMP step with \code{EONLY=1} that gives the
+objective function, the marginal likelihood, and the individual OFVs);
 \verb{$COVARIANCE} is written for FOCE and FOCEI. FOCE, FOCEI and IMP are
 written with \code{NOABORT}: NONMEM goes on when the individual Hessian of
 one subject is not positive definite (frequent with lag times).}
+
+\item{tol}{Relative tolerance of the ODE solver (\verb{ADVAN13 TOL=}), a whole
+number from 1 to 15 (default 9, as in the library). A larger value
+(e.g. 12) can help with discontinuous inputs such as the gallbladder
+emptying of the enterohepatic structures.}
 
 \item{npde}{Logical. NPDE in the \code{sdtab} table (300 simulations of the
 model per subject; set \code{FALSE} to save time).}

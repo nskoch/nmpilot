@@ -80,13 +80,24 @@
 #'   ETA is kept.
 #' @param omega Variance of the ETAs: one value for all, or a named vector
 #'   by parameter (missing parameters keep 0.09).
+#' @param iiv Names of the parameters that keep an interindividual
+#'   variability; the ETAs of the other parameters are written
+#'   `$OMEGA 0 FIX`. `NULL` (default): every parameter has an ETA. Fewer
+#'   ETAs often help when the structure has many parameters and the data are
+#'   limited (e.g. `iiv = c("CL", "V1", "KA")`).
 #' @param error `"combined"` (default), `"proportional"` or `"additive"`;
 #'   the absent component is fixed to 0.
 #' @param sigma Named initial residual variances `c(prop = , add = )`.
-#' @param method `"FOCEI"` (default), `"FOCE"`, `"IMP"` or `"SAEM"`;
+#' @param method `"FOCEI"` (default), `"FOCE"`, `"IMP"`, `"SAEM"` or
+#'   `"SAEM_IMP"` (SAEM, then an IMP step with `EONLY=1` that gives the
+#'   objective function, the marginal likelihood, and the individual OFVs);
 #'   `$COVARIANCE` is written for FOCE and FOCEI. FOCE, FOCEI and IMP are
 #'   written with `NOABORT`: NONMEM goes on when the individual Hessian of
 #'   one subject is not positive definite (frequent with lag times).
+#' @param tol Relative tolerance of the ODE solver (`ADVAN13 TOL=`), a whole
+#'   number from 1 to 15 (default 9, as in the library). A larger value
+#'   (e.g. 12) can help with discontinuous inputs such as the gallbladder
+#'   emptying of the enterohepatic structures.
 #' @param npde Logical. NPDE in the `sdtab` table (300 simulations of the
 #'   model per subject; set `FALSE` to save time).
 #' @param simulate Logical. Write a simulation control stream
@@ -124,9 +135,11 @@ nm_write_lib_ctl <- function(structure,
                              theta_init = NULL,
                              theta_fix = NULL,
                              omega = 0.09,
+                             iiv = NULL,
                              error = c("combined", "proportional", "additive"),
                              sigma = c(prop = 0.0225, add = 0.0025),
-                             method = c("FOCEI", "FOCE", "IMP", "SAEM"),
+                             method = c("FOCEI", "FOCE", "IMP", "SAEM", "SAEM_IMP"),
+                             tol = 9L,
                              npde = TRUE,
                              simulate = FALSE,
                              nsub = 1L,
@@ -193,6 +206,18 @@ nm_write_lib_ctl <- function(structure,
     if (length(bad)) stop("`omega`: parameter(s) not in ", structure, ": ", paste(bad, collapse = ", "), ".")
     om[names(omega)] <- omega
   }
+  if (!is.null(iiv)) {
+    if (!is.character(iiv) || anyNA(iiv))
+      stop("`iiv` must be a character vector of parameter names (or NULL for all).")
+    bad <- setdiff(iiv, pars)
+    if (length(bad)) stop("`iiv`: parameter(s) not in ", structure, ": ",
+                          paste(bad, collapse = ", "), ". Parameters: ",
+                          paste(pars, collapse = ", "), ".")
+  }
+  no_iiv <- if (is.null(iiv)) character(0) else setdiff(pars, iiv)
+  tol <- suppressWarnings(as.integer(tol))
+  if (length(tol) != 1L || is.na(tol) || tol < 1L || tol > 15L)
+    stop("`tol` must be a whole number from 1 to 15.")
   if (is.null(names(sigma)) || !all(c("prop", "add") %in% names(sigma)) ||
       any(!is.finite(sigma[c("prop", "add")]) | sigma[c("prop", "add")] < 0))
     stop("`sigma` must be a named vector c(prop = , add = ) of non-negative variances.")
@@ -253,7 +278,9 @@ nm_write_lib_ctl <- function(structure,
     if (p %in% .nm_sim_logit) paste0("$THETA (0, ", v, ", 1)   ; ", p, " (", u, ")")
     else paste0("$THETA (0, ", v, ")   ; ", p, " (", u, ")")
   }, character(1), USE.NAMES = FALSE)
-  omg <- paste0("$OMEGA ", vapply(om, g, character(1)), "       ; IIV ", pars)
+  omg <- ifelse(pars %in% no_iiv,
+                paste0("$OMEGA 0 FIX       ; IIV ", pars, " (none)"),
+                paste0("$OMEGA ", vapply(om, g, character(1)), "       ; IIV ", pars))
   sg <- function(type, label) {
     if (type == "prop") {
       if (error == "additive") return(paste0("$SIGMA 0 FIX     ; ", label, "proportional error (absent)"))
@@ -278,7 +305,9 @@ nm_write_lib_ctl <- function(structure,
       "FOCE"  = paste0("$ESTIMATION METHOD=COND", base_cl),
       "FOCEI" = paste0("$ESTIMATION METHOD=COND INTERACTION", base_cl),
       "IMP"   = "$ESTIMATION METHOD=IMP INTERACTION PRINT=5 ISAMPLE=300 NITER=50 NOABORT",
-      "SAEM"  = "$ESTIMATION METHOD=SAEM INTERACTION PRINT=50 NBURN=2000 NITER=1000 ISAMPLE=2")
+      "SAEM"  = "$ESTIMATION METHOD=SAEM INTERACTION PRINT=50 NBURN=2000 NITER=1000 ISAMPLE=2",
+      "SAEM_IMP" = c("$ESTIMATION METHOD=SAEM INTERACTION PRINT=50 NBURN=2000 NITER=1000 ISAMPLE=2",
+                     "$ESTIMATION METHOD=IMP INTERACTION EONLY=1 NITER=5 ISAMPLE=3000 PRINT=1 NOABORT"))
     cov <- if (method %in% c("FOCE", "FOCEI")) "$COVARIANCE PRINT=E MATRIX=S" else NULL
   }
   items <- c("ID", "TIME", intersect(c("AMT", "EVID", "MDV", "CMT"), labs),
@@ -299,7 +328,8 @@ nm_write_lib_ctl <- function(structure,
            " of nm_sim_library()"),
     "; Units: dose mg, time h, volume L, concentration mg/L",
     input_line, data_line,
-    .nm_sim_body(pt$comps, pars, pt$pk_extra, pt$des, pt$err),
+    sub("ADVAN13 TOL=9", paste0("ADVAN13 TOL=", tol),
+        .nm_sim_body(pt$comps, pars, pt$pk_extra, pt$des, pt$err), fixed = TRUE),
     err_lines, "",
     th, omg, sig, "",
     est, cov, "",

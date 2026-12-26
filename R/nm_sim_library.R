@@ -49,43 +49,57 @@
 )
 .nm_sim_rate_cols <- c("RD1", "RIV", "RK0", "RSPL", "RATE")
 
-# Lines of one dataset (header included).
+# Lines of one dataset (header included). Each subject has observation
+# records at `times` and dose records at the dose times (0, ii, 2 ii, ... for
+# n_doses doses); at equal times the observation comes first (trough). With
+# a single dose the records are those of the library: pre-dose observation
+# at 0, dose at 0, observations.
 .nm_sim_dataset <- function(name, s) {
   g <- .nm_sim_g
   row <- function(...) paste(c(...), collapse = ",")
-  obs_t <- g(s$times[-1])
   ids <- seq_len(length(s$doses) * s$n_per_dose)
   dose <- rep(s$doses, each = s$n_per_dose)
-  rec <- switch(name,
-    sim.csv = function(id, d)
-      c(row(id, 0, 0, 0, 0, 0, 0, 0, 0, d),
-        row(id, 0, d, -2, g(d / 2), 0, 1, 1, 1, d),
-        vapply(obs_t, function(t) row(id, t, 0, 0, 0, 0, 0, 0, 0, d), "")),
-    sim_lib.csv = function(id, d)
-      c(row(id, 0, 0, 0, 0, 0, 0, 0, 0, 0, d),
-        row(id, 0, d, -2, g(d / 2), -1, 0, 1, 1, 1, d),
-        vapply(obs_t, function(t) row(id, t, 0, 0, 0, 0, 0, 0, 0, 0, d), "")),
-    sim_split.csv = function(id, d)
-      c(row(id, 0, 0, 0, 0, 0, 0, 0, d),
-        row(id, 0, d, 0, 0, 1, 1, 1, d),
-        row(id, 0, d, -2, 0, 1, 1, 2, d),
-        vapply(obs_t, function(t) row(id, t, 0, 0, 0, 0, 0, 0, d), "")),
-    sim_metab.csv = function(id, d)
-      c(row(id, 0, 0, 0, 0, 0, 0, 0, 1, d),
-        row(id, 0, 0, 0, 0, 0, 0, 0, 2, d),
-        row(id, 0, d, g(d / 2), 0, 1, 1, 1, 0, d),
-        unlist(lapply(obs_t, function(t) c(row(id, t, 0, 0, 0, 0, 0, 0, 1, d),
-                                           row(id, t, 0, 0, 0, 0, 0, 0, 2, d))))),
-    sim_ivpo.csv = function(id, d)
+  n_doses <- if (is.null(s$n_doses)) 1L else s$n_doses
+  ii <- if (is.null(s$ii)) 24 else s$ii
+  dose_t <- (seq_len(n_doses) - 1L) * ii
+  if (name == "sim_ivpo.csv") {
+    obs_t <- g(s$times[-1])
+    rec <- function(id, d)
       c(row(id, 0, 0, 0, 0, 0, 0, 0, d, 1),
         row(id, 0, d, g(d / 2), 0, 1, 1, 2, d, 1),
         vapply(obs_t, function(t) row(id, t, 0, 0, 0, 0, 0, 0, d, 1), ""),
         row(id, s$t_po2, 0, 0, 0, 0, 0, 0, d, 2),
         row(id, s$t_po2, d, 0, 0, 1, 1, 1, d, 2),
-        vapply(g(s$t_po2 + s$times[-1]), function(t) row(id, t, 0, 0, 0, 0, 0, 0, d, 2), "")))
+        vapply(g(s$t_po2 + s$times[-1]), function(t) row(id, t, 0, 0, 0, 0, 0, 0, d, 2), ""))
+  } else {
+    obs_rec <- switch(name,
+      sim.csv       = function(id, t, d) row(id, t, 0, 0, 0, 0, 0, 0, 0, d),
+      sim_lib.csv   = function(id, t, d) row(id, t, 0, 0, 0, 0, 0, 0, 0, 0, d),
+      sim_split.csv = function(id, t, d) row(id, t, 0, 0, 0, 0, 0, 0, d),
+      sim_metab.csv = function(id, t, d) c(row(id, t, 0, 0, 0, 0, 0, 0, 1, d),
+                                           row(id, t, 0, 0, 0, 0, 0, 0, 2, d)))
+    dose_rec <- switch(name,
+      sim.csv       = function(id, t, d) row(id, t, d, -2, g(d / 2), 0, 1, 1, 1, d),
+      sim_lib.csv   = function(id, t, d) row(id, t, d, -2, g(d / 2), -1, 0, 1, 1, 1, d),
+      sim_split.csv = function(id, t, d) c(row(id, t, d, 0, 0, 1, 1, 1, d),
+                                           row(id, t, d, -2, 0, 1, 1, 2, d)),
+      sim_metab.csv = function(id, t, d) row(id, t, d, g(d / 2), 0, 1, 1, 1, 0, d))
+    ev_t <- c(s$times, dose_t)
+    ev_dose <- c(rep(FALSE, length(s$times)), rep(TRUE, length(dose_t)))
+    o <- order(ev_t, ev_dose)
+    ev_t <- ev_t[o]; ev_dose <- ev_dose[o]
+    rec <- function(id, d)
+      unlist(lapply(seq_along(ev_t), function(k)
+        if (ev_dose[k]) dose_rec(id, g(ev_t[k]), d) else obs_rec(id, g(ev_t[k]), d)))
+  }
   c(paste(.nm_sim_inputs[[name]], collapse = ","),
     unlist(lapply(seq_along(ids), function(i) rec(ids[i], dose[i]))))
 }
+
+# Structures written for a single dose at time 0 only: Savic and Weibull
+# input functions (DOSE), enterohepatic recirculation (gallbladder emptied at
+# 4 h and 10 h) and the IV then oral design.
+.nm_sim_single_dose_only <- function(run) grepl("^(po_savic|po_weibull|po_ehc|ivpo)_", run)
 
 
 # =============================================================================
@@ -580,7 +594,7 @@
 #' error is combined. Parameters shared by several models have the same
 #' typical values (e.g. `VMAX/KM = CL`), so that the profiles can be
 #' compared. The design has `n_per_dose` subjects per dose, one dose at time
-#' 0 and observations at `times`.
+#' 0 (or `n_doses` doses every `ii` hours) and observations at `times`.
 #'
 #' Datasets written (only those used by the selected models): `sim.csv`
 #' (set 0), `sim_lib.csv`, `sim_split.csv` (dose split between two
@@ -607,9 +621,19 @@
 #' @param doses Doses (mg), one group of `n_per_dose` subjects per dose.
 #' @param n_per_dose Number of subjects per dose.
 #' @param times Observation times (h), from 0; the first one is a pre-dose
-#'   sample. Must be below 168 h (oral dose of the IV + oral design).
+#'   sample. With a single dose, they must be below 168 h (oral dose of the
+#'   IV + oral design). With repeated doses, they are counted from the first
+#'   dose; an observation at a dose time is taken before the dose (trough).
 #' @param nsub Number of simulated replicates (`SUBPROBLEMS`).
 #' @param seed Seed of `$SIMULATION` (the same for every model).
+#' @param n_doses Number of doses per subject (default 1). With more than one
+#'   dose, the doses are given at 0, `ii`, 2 `ii`... Not available for the
+#'   structures written for a single dose at time 0: Savic and Weibull input
+#'   functions (`po_savic_*`, `po_weibull_*`), enterohepatic recirculation
+#'   (`po_ehc_*`) and the IV then oral design (`ivpo_*`), which give an error.
+#'   For Michaelis-Menten elimination, keep the dosing rate (dose/`ii`) below
+#'   `VMAX`, otherwise the drug accumulates without limit.
+#' @param ii Interval between doses (h), with `n_doses > 1` (default 24).
 #' @param omega Variance of every ETA.
 #' @param sigma Named vector `c(prop = , add = )` of residual variances.
 #' @param write Logical. Write the files (default `TRUE` when `output_dir`
@@ -656,6 +680,8 @@ nm_sim_library <- function(output_dir = NULL,
                                      12, 14, 16, 18, 20, 24),
                            nsub = 100L,
                            seed = 20261212L,
+                           n_doses = 1L,
+                           ii = 24,
                            omega = 0.09,
                            sigma = c(prop = 0.0225, add = 0.0025),
                            write = !is.null(output_dir),
@@ -685,16 +711,23 @@ nm_sim_library <- function(output_dir = NULL,
     stop("`n_per_dose` must be a positive integer.")
   if (length(nsub) != 1L || is.na(nsub) || nsub < 1L) stop("`nsub` must be a positive integer.")
   if (length(seed) != 1L || is.na(seed) || seed < 1L) stop("`seed` must be a positive integer.")
-  if (!is.numeric(times) || length(times) < 2L || times[1] != 0 || is.unsorted(times, strictly = TRUE) ||
-      max(times) >= 168)
-    stop("`times` must increase from 0 and stay below 168 h.")
+  n_doses <- as.integer(n_doses)
+  if (length(n_doses) != 1L || is.na(n_doses) || n_doses < 1L)
+    stop("`n_doses` must be a positive integer.")
+  if (!is.numeric(ii) || length(ii) != 1L || !is.finite(ii) || ii <= 0)
+    stop("`ii` must be a positive number (hours).")
+  if (!is.numeric(times) || length(times) < 2L || times[1] != 0 || is.unsorted(times, strictly = TRUE))
+    stop("`times` must increase from 0.")
+  if (n_doses == 1L && max(times) >= 168)
+    stop("`times` must stay below 168 h (oral dose of the IV + oral design) with a single dose.")
   if (!is.numeric(omega) || length(omega) != 1L || !is.finite(omega) || omega < 0)
     stop("`omega` must be a non-negative number.")
   if (is.null(names(sigma)) || !all(c("prop", "add") %in% names(sigma)) ||
       any(!is.finite(sigma[c("prop", "add")]) | sigma[c("prop", "add")] < 0))
     stop("`sigma` must be a named vector c(prop = , add = ) of non-negative variances.")
   settings <- list(tv = tv, doses = doses, n_per_dose = n_per_dose, times = times,
-                   nsub = nsub, seed = seed, omega = omega, sigma = sigma, t_po2 = 168)
+                   nsub = nsub, seed = seed, omega = omega, sigma = sigma, t_po2 = 168,
+                   n_doses = n_doses, ii = ii)
 
   # ---- models ------------------------------------------------------------------------
   all_models <- .nm_sim_build(settings)
@@ -710,6 +743,15 @@ nm_sim_library <- function(output_dir = NULL,
     cat_df <- cat_all
   }
   rownames(cat_df) <- NULL
+  if (n_doses > 1L) {
+    single <- cat_df$run[.nm_sim_single_dose_only(cat_df$run)]
+    if (length(single))
+      stop("Repeated doses (n_doses > 1) are not available for ",
+           paste(single, collapse = ", "),
+           ": these structures are written for a single dose at time 0 (Savic and ",
+           "Weibull input functions, enterohepatic recirculation, IV then oral design). ",
+           "Leave them out of `models`.")
+  }
 
   res <- structure(list(catalogue = cat_df, output_dir = output_dir, settings = settings,
                         files = NULL, run_log = NULL), class = "nm_sim_library")

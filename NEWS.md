@@ -1,3 +1,18 @@
+# nmpilot (development version)
+
+* `nm_sim_library()`: arguments `n_doses` and `ii` for repeated doses (doses
+  at 0, `ii`, 2 `ii`...; an observation at a dose time is taken before the
+  dose). Not available for the structures written for a single dose at
+  time 0 (Savic and Weibull input functions, enterohepatic recirculation,
+  IV then oral design), which give an error. With a single dose (default),
+  the files written are unchanged.
+
+* `nm_write_lib_ctl()`: argument `iiv` (parameters that keep an ETA, the
+  others written `$OMEGA 0 FIX`), argument `tol` (tolerance of `ADVAN13`,
+  9 by default) and method `"SAEM_IMP"` (SAEM followed by an IMP step with
+  `EONLY=1`). With the default arguments, the control streams written are
+  unchanged.
+
 # nmpilot 0.9.3
 
 * New function `nm_write_lib_ctl()`: estimation (default) or simulation

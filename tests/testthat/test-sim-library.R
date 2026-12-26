@@ -134,3 +134,28 @@ test_that("nm_write_ctl() writes a lag time and a simulation control stream", {
   expect_error(nm_write_ctl(simulate = TRUE, nsub = 0), "nsub")
   expect_error(nm_write_ctl(lag = NA), "lag")
 })
+
+test_that("repeated doses are written in time order and refused where not supported", {
+  d <- tempfile("simlib_md")
+  on.exit(unlink(d, recursive = TRUE))
+  lib <- nm_sim_library(d, models = c("po_tr1_mm_3cpt", "po_ka_metab_1cpt", "po_mixed_1cpt"),
+                        doses = c(25, 125), n_per_dose = 1L, times = c(0, 1, 24, 48, 200),
+                        n_doses = 3L, ii = 24, verbose = FALSE)
+  expect_equal(lib$settings$n_doses, 3L)
+  x <- read.csv(file.path(d, "sim_lib.csv"))
+  s1 <- x[x$ID == 1, ]
+  expect_equal(s1$TIME, c(0, 0, 1, 24, 24, 48, 48, 200))
+  expect_equal(s1$EVID, c(0, 1, 0, 0, 1, 0, 1, 0))          # trough before each dose
+  expect_equal(sum(x$EVID == 1), 6L)
+  m <- read.csv(file.path(d, "sim_metab.csv"))
+  expect_equal(sum(m$EVID == 1), 6L)
+  expect_equal(nrow(m), 2L * (2L * 5L + 3L))
+  sp <- read.csv(file.path(d, "sim_split.csv"))
+  expect_equal(sum(sp$EVID == 1), 2L * 3L * 2L)             # two records per dose
+  expect_error(nm_sim_library(models = "po_savic_1cpt", n_doses = 2L), "single dose")
+  expect_error(nm_sim_library(n_doses = 2L), "po_ehc_1cpt")
+  expect_error(nm_sim_library(n_doses = 0L), "n_doses")
+  expect_error(nm_sim_library(n_doses = 2L, ii = -1, models = "po_ka_1cpt"), "ii")
+  expect_error(nm_sim_library(times = c(0, 200)), "168 h")
+  expect_silent(nm_sim_library(models = "po_ka_1cpt", times = c(0, 200), n_doses = 2L))
+})

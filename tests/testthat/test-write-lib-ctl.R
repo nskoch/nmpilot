@@ -102,3 +102,26 @@ test_that("theta_fix fixes a THETA at its initial value", {
                                        simulate = TRUE, verbose = FALSE), "no effect")
   expect_false(any(grepl("FIX", z)))
 })
+
+test_that("iiv, tol and SAEM_IMP are written as documented", {
+  cols <- c("ID", "TIME", "AMT", "RD1", "RIV", "RK0", "DV", "MDV", "EVID", "CMT", "DOSE")
+  x <- nm_write_lib_ctl("po_ehc_2cpt", data = cols, iiv = c("CL", "V1", "KA"),
+                        method = "SAEM_IMP", tol = 12, verbose = FALSE)
+  expect_true("$SUBROUTINES ADVAN13 TOL=12" %in% x)
+  expect_true("$OMEGA 0.09       ; IIV CL" %in% x)
+  expect_true("$OMEGA 0 FIX       ; IIV KEMP (none)" %in% x)
+  expect_equal(sum(grepl("^\\$OMEGA 0 FIX", x)), 4L)
+  est <- grep("^\\$ESTIMATION", x, value = TRUE)
+  expect_length(est, 2L)
+  expect_match(est[1], "METHOD=SAEM")
+  expect_match(est[2], "METHOD=IMP .*EONLY=1")
+  expect_false(any(grepl("^\\$COVARIANCE", x)))
+  expect_false(any(nm_ctl_check(x)$level == "ERROR"))
+  # defaults unchanged
+  y <- nm_write_lib_ctl("po_ehc_2cpt", data = cols, verbose = FALSE)
+  expect_true("$SUBROUTINES ADVAN13 TOL=9" %in% y)
+  expect_false(any(grepl("^\\$OMEGA 0 FIX", y)))
+  expect_error(nm_write_lib_ctl("po_ehc_2cpt", data = cols, iiv = "XX"), "not in po_ehc_2cpt")
+  expect_error(nm_write_lib_ctl("po_ehc_2cpt", data = cols, tol = 30), "from 1 to 15")
+  expect_error(nm_write_lib_ctl("po_ehc_2cpt", data = cols, iiv = NA_character_), "character")
+})
