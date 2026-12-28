@@ -16,6 +16,20 @@
   and method `"SAEM_IMP"` (SAEM followed by an IMP step with `EONLY=1`).
   With the default arguments, the control streams written are unchanged.
 
+- Validation with NONMEM 7.6 of the 7 structures that still failed
+  (December 2026, 10 replicates per variant, 100 estimations): repeated
+  doses (7 doses every 24 h) make `po_tr1_mm_3cpt`, `po_tr2_mm_3cpt` and
+  `po_tr3_mm_3cpt` recover their parameters (median relative errors 16
+  to 25 %, against 49 to 57 % with single doses); dense samples in the
+  first 3 hours do the same for `po_tr1_mm_2cpt` (10 %, against 43 %):
+  106 of the 109 structures in total. Still failing: `iv_autoind_3cpt`
+  (`EC50`, 48 %, with repeated doses), `po_ehc_2cpt` (FOCE-I with
+  `TOL=12`: 4 of 10 estimations completed, accurate; SAEM then IMP: 10
+  of 10, but `KEMP` biased by -67 %) and `po_savic_3cpt` (`V1`, 42 %).
+  Keeping ETAs on the main parameters only (`iiv`), when the data have
+  IIV on every parameter, biased the estimates further (`V1` up to 129
+  %).
+
 ## nmpilot 0.9.3
 
 - New function
