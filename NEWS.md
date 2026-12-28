@@ -1,5 +1,11 @@
 # nmpilot (development version)
 
+* New `nm_benchmark()`: tests a computer before giving it NONMEM runs. It
+  checks that the final model of the example project gives the expected OFV,
+  then times 1, 4, 6, 8, 12... simultaneous runs, up to the logical cores,
+  and recommends a value for `n_cores`. The timings can be written to a
+  `.csv` file to compare several computers.
+
 * `nm_sim_library()`: arguments `n_doses` and `ii` for repeated doses (doses
   at 0, `ii`, 2 `ii`...; an observation at a dose time is taken before the
   dose). Not available for the structures written for a single dose at

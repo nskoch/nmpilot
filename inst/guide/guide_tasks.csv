@@ -132,6 +132,13 @@ nm_write_lib_ctl(
 )
 log[, c(""run"", ""action"", ""ofv"", ""min_ok"", ""cov_status"")]","available"
 19,"run","4. Running NONMEM","Number of cores available","nm_cores","Logical and physical cores of the computer and the number of simultaneous runs used by n_cores = ""auto"".","nm_cores()   # no argument: logical and physical cores of this computer","available"
+40,"run","4. Running NONMEM","Test a computer and choose n_cores","nm_benchmark","Checks that NONMEM gives the expected OFV on the example project, then times several numbers of simultaneous runs and recommends a value for n_cores.","b <- nm_benchmark(
+  nmfe_path = nmfe,   # path of the nmfe launcher
+  n_cores   = NULL,   # numbers of simultaneous runs to time (NULL: 1, 4, 6, 8...)
+  reps      = 2,      # runs per core for each value
+  copies    = 10      # copies of the 60 subjects in the timed runs
+)
+b$n_recommended       # value for the n_cores argument","available"
 20,"results","5. Results","Summarise all runs of a project","nm_extract_runs, nm_filter_runs","Reads every run of an analysis folder: OFV, dOFV, AIC/BIC, minimisation and covariance status, warnings, and all parameters named from the model code (CL, V, KA...).","runs <- nm_extract_runs(
   ex      # path: analysis folder (or the folder of a single run)
 )

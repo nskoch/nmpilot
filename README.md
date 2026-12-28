@@ -59,7 +59,7 @@ diagnostics and plots work without NONMEM, on outputs of NONMEM 7.1 to 7.6.
 | Read and explore the data set | `nm_read_csv()`, `nm_data_previsual()`, `nm_plot_dv()`, `nm_summary()`, `nm_add_rate()`, `nm_export_data()` |
 | Suggest a structural model before any run | `nm_suggest_model()` (compartments, input, elimination, error model, initial values, hard-to-estimate parameters, alerts), `nm_suggest_design()` (expected RSE and shrinkage), `nm_suggest_run()` (run and rank the candidates), `nm_suggest_covariates()` (covariate screening on individual estimates) |
 | Write a control stream | `nm_write_ctl()` (compartmental PK model), `nm_ctl_mu()` (MU referencing), `nm_ctl_iov()` (inter-occasion variability), `nm_ctl_m3()` (M3 method for BQL data), `nm_ctl_check()` (static check) |
-| Run NONMEM | `nm_run()` (`n_cores`: several runs at the same time), `nm_cores()`, `nm_convert_ctl()` (Wings extended control stream to standard NONMEM) |
+| Run NONMEM | `nm_run()` (`n_cores`: several runs at the same time), `nm_cores()`, `nm_benchmark()` (which `n_cores` for this computer?), `nm_convert_ctl()` (Wings extended control stream to standard NONMEM) |
 | Read the results of one or several runs | `nm_extract_runs()` (also several `$EST` or `$PROB`, IOV, `$MIX`, failed or interrupted runs), `nm_filter_runs()`, `nm_compare_runs()`, `nm_extract_run_table()` (Word table) |
 | Identify what each THETA / ETA means | `nm_identify_parameters()`, `nm_identify_directory()` |
 | Goodness-of-fit diagnostics | `nm_gof()` |
