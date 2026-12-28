@@ -1,5 +1,12 @@
 # nmpilot (development version)
 
+* `nm_sim_library()` and `nm_write_lib_ctl()`, enterohepatic structures
+  (`po_ehc_*`): the gallbladder emptying rate is now switched in `$PK` with
+  `MPAST()` at the model event times `MTIME()`, instead of tests on `T` in
+  `$DES`, so that the ODE solver restarts at each switch. Only the three
+  `po_ehc_*` control streams change; the other files of the library are
+  unchanged.
+
 * `nm_sim_library()`: arguments `n_doses` and `ii` for repeated doses (doses
   at 0, `ii`, 2 `ii`...; an observation at a dose time is taken before the
   dose). Not available for the structures written for a single dose at

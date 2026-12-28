@@ -360,7 +360,10 @@
            n, pre = "DEPOT", pre_des = "DADT(1) = -VMXA*A(1)/(KMA + A(1))",
            inflow = "VMXA*A(1)/(KMA + A(1))", in_pars = c("VMXA", "KMA"),
            meta = meta_row(3, "saturable absorption", "PO", "saturable (Michaelis-Menten) absorption", n, "linear"))
-    # enterohepatic recirculation: gallbladder emptied at meals (4 h and 10 h)
+    # enterohepatic recirculation: gallbladder emptied at meals (4 h and 10 h).
+    # The emptying rate GBE is switched in $PK with MPAST() at the model event
+    # times MTIME(), so that the ODE solver restarts at each switch, rather than
+    # by tests on T inside $DES.
     gb <- n + 2
     dsp <- .nm_sim_disposition(n, 2, 3)
     add(paste0("po_ehc_", n, "cpt"),
@@ -368,10 +371,11 @@
                n, "-cpt, linear elimination"),
         "sim_lib.csv", NULL, c(.nm_sim_pre_comps("DEPOT"), dsp$comps, list(c("GALLBL", ""))),
         c("CL", .nm_sim_disp_pars(n), "KA", "CLB", "KEMP"),
-        c("MTIME(1) = 4", "MTIME(2) = 4.5", "MTIME(3) = 10", "MTIME(4) = 10.5"),
-        c("CP = A(2)/V1", "GBE = 0",
-          "IF (T.GE.4.AND.T.LT.4.5) GBE = KEMP",
-          "IF (T.GE.10.AND.T.LT.10.5) GBE = KEMP",
+        c("MTIME(1) = 4", "MTIME(2) = 4.5", "MTIME(3) = 10", "MTIME(4) = 10.5",
+          "GBE = 0",
+          "IF (MPAST(1).EQ.1.AND.MPAST(2).EQ.0) GBE = KEMP",
+          "IF (MPAST(3).EQ.1.AND.MPAST(4).EQ.0) GBE = KEMP"),
+        c("CP = A(2)/V1",
           paste0("DADT(1) = -KA*A(1) + GBE*A(", gb, ")"),
           paste0("DADT(2) = ", paste(c("KA*A(1)", "- CL*CP", "- CLB*CP", dsp$cen_terms), collapse = " ")),
           dsp$lines, paste0("DADT(", gb, ") = CLB*CP - GBE*A(", gb, ")")),

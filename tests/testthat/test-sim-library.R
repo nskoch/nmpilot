@@ -159,3 +159,16 @@ test_that("repeated doses are written in time order and refused where not suppor
   expect_error(nm_sim_library(times = c(0, 200)), "168 h")
   expect_silent(nm_sim_library(models = "po_ka_1cpt", times = c(0, 200), n_doses = 2L))
 })
+
+test_that("gallbladder emptying is switched in $PK with MPAST, not by T in $DES", {
+  lib <- nm_sim_library(models = "po_ehc_2cpt", verbose = FALSE)
+  d <- tempfile("simlib_ehc"); on.exit(unlink(d, recursive = TRUE))
+  nm_sim_library(d, models = "po_ehc_2cpt", verbose = FALSE)
+  x <- readLines(file.path(d, "po_ehc_2cpt.ctl"))
+  pk <- x[seq(grep("^\\$PK", x), grep("^\\$DES", x) - 1L)]
+  des <- x[seq(grep("^\\$DES", x), grep("^\\$ERROR", x) - 1L)]
+  expect_true(any(grepl("MPAST\\(1\\)\\.EQ\\.1\\.AND\\.MPAST\\(2\\)\\.EQ\\.0", pk)))
+  expect_true(any(grepl("MTIME\\(4\\) = 10.5", pk)))
+  expect_false(any(grepl("T\\.GE\\.|GBE = KEMP", des)))
+  expect_false(any(nm_ctl_check(x)$level == "ERROR"))
+})
