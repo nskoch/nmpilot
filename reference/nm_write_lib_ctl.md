@@ -27,9 +27,11 @@ nm_write_lib_ctl(
   theta_init = NULL,
   theta_fix = NULL,
   omega = 0.09,
+  iiv = NULL,
   error = c("combined", "proportional", "additive"),
   sigma = c(prop = 0.0225, add = 0.0025),
-  method = c("FOCEI", "FOCE", "IMP", "SAEM"),
+  method = c("FOCEI", "FOCE", "IMP", "SAEM", "SAEM_IMP"),
+  tol = 9L,
   npde = TRUE,
   simulate = FALSE,
   nsub = 1L,
@@ -89,6 +91,14 @@ nm_write_lib_ctl(
   Variance of the ETAs: one value for all, or a named vector by
   parameter (missing parameters keep 0.09).
 
+- iiv:
+
+  Names of the parameters that keep an interindividual variability; the
+  ETAs of the other parameters are written `$OMEGA 0 FIX`. `NULL`
+  (default): every parameter has an ETA. Fewer ETAs often help when the
+  structure has many parameters and the data are limited (e.g.
+  `iiv = c("CL", "V1", "KA")`).
+
 - error:
 
   `"combined"` (default), `"proportional"` or `"additive"`; the absent
@@ -100,10 +110,19 @@ nm_write_lib_ctl(
 
 - method:
 
-  `"FOCEI"` (default), `"FOCE"`, `"IMP"` or `"SAEM"`; `$COVARIANCE` is
-  written for FOCE and FOCEI. FOCE, FOCEI and IMP are written with
-  `NOABORT`: NONMEM goes on when the individual Hessian of one subject
-  is not positive definite (frequent with lag times).
+  `"FOCEI"` (default), `"FOCE"`, `"IMP"`, `"SAEM"` or `"SAEM_IMP"`
+  (SAEM, then an IMP step with `EONLY=1` that gives the objective
+  function, the marginal likelihood, and the individual OFVs);
+  `$COVARIANCE` is written for FOCE and FOCEI. FOCE, FOCEI and IMP are
+  written with `NOABORT`: NONMEM goes on when the individual Hessian of
+  one subject is not positive definite (frequent with lag times).
+
+- tol:
+
+  Relative tolerance of the ODE solver (`ADVAN13 TOL=`), a whole number
+  from 1 to 15 (default 9, as in the library). A larger value (e.g. 12)
+  can help with discontinuous inputs such as the gallbladder emptying of
+  the enterohepatic structures.
 
 - npde:
 
@@ -258,6 +277,6 @@ ctl
 nm_write_lib_ctl("po_mixed_1cpt", file.path(d, "sim_mixed.ctl"),
                  data = file.path(d, "sim_split.csv"), theta_init = c(FR = 0.4),
                  error = "proportional", simulate = TRUE, nsub = 50)
-#> Control stream written: /tmp/Rtmpye4l1Y/libctl198162a4a6cf/sim_mixed.ctl
+#> Control stream written: /tmp/Rtmpe0xtU9/libctl19ba2bf3608f/sim_mixed.ctl
 unlink(d, recursive = TRUE)
 ```

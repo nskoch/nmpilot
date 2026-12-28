@@ -8,17 +8,17 @@
 ## Citation
 
 Source:
-[`inst/CITATION`](https://github.com/nskoch/nmpilot/blob/v0.9.3/inst/CITATION)
+[`inst/CITATION`](https://github.com/nskoch/nmpilot/blob/main/inst/CITATION)
 
 Simon N (2026). nmpilot: R Tools for Direct NONMEM Workflow Automation.
-R package version 0.9.3. https://github.com/nskoch/nmpilot.
+R package version 0.9.3.9000. https://github.com/nskoch/nmpilot.
 doi:10.5281/zenodo.24244339
 
     @Manual{,
       title = {nmpilot: R Tools for Direct NONMEM Workflow Automation},
       author = {Nicolas Simon},
       year = {2026},
-      note = {R package version 0.9.3},
+      note = {R package version 0.9.3.9000},
       url = {https://github.com/nskoch/nmpilot},
       doi = {10.5281/zenodo.24244339},
     }

@@ -22,6 +22,8 @@ nm_sim_library(
     24),
   nsub = 100L,
   seed = 20261212L,
+  n_doses = 1L,
+  ii = 24,
   omega = 0.09,
   sigma = c(prop = 0.0225, add = 0.0025),
   write = !is.null(output_dir),
@@ -68,7 +70,9 @@ plot(x, group = NULL, type = c("linear", "log"), dv = c("DV", "IPRED"), ...)
 - times:
 
   Observation times (h), from 0; the first one is a pre-dose sample.
-  Must be below 168 h (oral dose of the IV + oral design).
+  With a single dose, they must be below 168 h (oral dose of the IV +
+  oral design). With repeated doses, they are counted from the first
+  dose; an observation at a dose time is taken before the dose (trough).
 
 - nsub:
 
@@ -77,6 +81,21 @@ plot(x, group = NULL, type = c("linear", "log"), dv = c("DV", "IPRED"), ...)
 - seed:
 
   Seed of `$SIMULATION` (the same for every model).
+
+- n_doses:
+
+  Number of doses per subject (default 1). With more than one dose, the
+  doses are given at 0, `ii`, 2 `ii`... Not available for the structures
+  written for a single dose at time 0: Savic and Weibull input functions
+  (`po_savic_*`, `po_weibull_*`), enterohepatic recirculation
+  (`po_ehc_*`) and the IV then oral design (`ivpo_*`), which give an
+  error. For Michaelis-Menten elimination, keep the dosing rate
+  (dose/`ii`) below `VMAX`, otherwise the drug accumulates without
+  limit.
+
+- ii:
+
+  Interval between doses (h), with `n_doses > 1` (default 24).
 
 - omega:
 
@@ -179,7 +198,8 @@ fractions `FR`, `FM`, `FBIO`), all with the variance `omega`; the
 residual error is combined. Parameters shared by several models have the
 same typical values (e.g. `VMAX/KM = CL`), so that the profiles can be
 compared. The design has `n_per_dose` subjects per dose, one dose at
-time 0 and observations at `times`.
+time 0 (or `n_doses` doses every `ii` hours) and observations at
+`times`.
 
 Datasets written (only those used by the selected models): `sim.csv`
 (set 0), `sim_lib.csv`, `sim_split.csv` (dose split between two
