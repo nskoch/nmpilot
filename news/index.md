@@ -52,6 +52,17 @@
   recover their parameters with the library values and an adapted
   design.
 
+- Validation with NONMEM 7.6 of the `MPAST()` coding for the two other
+  enterohepatic structures (December 2026, library values, samples every
+  15 min around the emptyings, 10 replicates each, all accepted):
+  `po_ehc_1cpt` (worst median relative error 5.1 %, `KEMP`) and
+  `po_ehc_3cpt` (16.0 %, `V1`; `KEMP` is recovered in median, -13.5 %,
+  but varies widely between replicates). With the library values,
+  `po_savic_3cpt` still overestimates `V1` (42 %) with dense early
+  samples, as `V1` is confounded with `V2` and `Q2`: absorption
+  (`MTT = 1.5` h) and distribution (`Q2/V1 = 1.5` /h) act on the same
+  time scale.
+
 ## nmpilot 0.9.3
 
 - New function
