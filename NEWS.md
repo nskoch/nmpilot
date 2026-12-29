@@ -33,6 +33,18 @@
   main parameters only (`iiv`), when the data have IIV on every parameter,
   biased the estimates further (`V1` up to 129 %).
 
+* Validation with NONMEM 7.6 of these 3 structures (December 2026,
+  10 replicates per variant, 60 estimations, all accepted): with the
+  library values, `iv_autoind_3cpt` recovers its parameters with 14 doses
+  every 24 h, doses from 25 to 2500 and a de-induction phase (worst median
+  relative error 12.5 %, `EMAX`), and `po_ehc_2cpt` with the `MPAST()`
+  coding and samples every 15 min around the emptyings (10 of 10 estimations
+  accepted, 14.5 %, `KEMP`). `po_savic_3cpt` recovers its parameters with
+  dense early samples when absorption is faster (`MTT = 0.5`, `KA = 3`:
+  19.2 %) or distribution slower (`Q2 = 5`: 19.5 %), values other than those
+  of the library. 108 of the 109 structures recover their parameters with
+  the library values and an adapted design.
+
 # nmpilot 0.9.3
 
 * New function `nm_write_lib_ctl()`: estimation (default) or simulation
