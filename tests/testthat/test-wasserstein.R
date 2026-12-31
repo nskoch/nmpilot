@@ -147,3 +147,95 @@ test_that("pairwise quartile comparisons with Bonferroni adjustment", {
   expect_output(print(w), "Bonferroni")
   expect_error(nm_wasserstein(runs, "CLCR", continuous = "deciles", n_perm = 10))
 })
+
+# Same study with ETC(1,1) in the .phi files, chosen per subject.
+wass_study_etc <- function(etc) {
+  s <- wass_study()
+  for (r in c("base", "final")) {
+    f <- file.path(s$root, paste0(r, ".reg"), paste0(r, ".phi"))
+    l <- readLines(f)
+    l[2] <- sub("OBJ", "ETC(1,1)     OBJ", l[2], fixed = TRUE)
+    b <- strsplit(trimws(l[-(1:2)]), " +")
+    l[-(1:2)] <- vapply(seq_along(b), function(i)
+      paste(c(b[[i]][1:4], format(etc[i], digits = 15), b[[i]][5]), collapse = "  "), "")
+    writeLines(l, f)
+  }
+  s
+}
+
+test_that("the global test is the sum of W over the pairs of groups", {
+  set.seed(8)
+  x <- stats::rnorm(43); g <- rep(1:4, length.out = 43)
+  x[5] <- x[6]                                   # ties between groups
+  w <- nmpilot:::.nm_w_global(x, g, n_perm = 1500, seed = 2)
+  p <- utils::combn(4, 2)
+  direct <- function(g) sum(apply(p, 2, function(k) w1_quantile(x[g == k[1]], x[g == k[2]])))
+  expect_equal(w$W, direct(g), tolerance = 1e-12)
+  # p-value identical to the one computed directly with the same permutations
+  o <- order(x)
+  set.seed(2)
+  perm <- replicate(1500, { h <- g; h[o] <- sample(g[o]); direct(h) })
+  expect_equal(w$p, (sum(perm >= w$W - 1e-12) + 1) / 1501)
+  # random state of the user kept; invariant to the names of the groups
+  set.seed(99); before <- stats::runif(1); set.seed(99)
+  w2 <- nmpilot:::.nm_w_global(x, letters[g], n_perm = 1500, seed = 2)
+  expect_identical(before, stats::runif(1))
+  expect_equal(w2, w)
+  expect_true(is.na(nmpilot:::.nm_w_global(x[1:10], rep(1:2, 5), 10)$p))
+})
+
+test_that("nm_wasserstein gives the global test for three groups or more", {
+  s <- wass_study()
+  runs <- file.path(s$root, c("base.reg", "final.reg"))
+  w <- nm_wasserstein(runs, c("CLCR", "CT01"), n_perm = 200, continuous = "pairwise")
+  expect_equal(w$global$covariate, c("CLCR", "CLCR"))
+  b <- w$tests$run == "base" & w$tests$covariate == "CLCR"
+  expect_equal(w$global$W_sum[1], sum(w$tests$W[b]), tolerance = 1e-10)
+  expect_lt(w$global$p_W_global[1], 0.01)
+  expect_output(print(w), "Global test")
+  # default analysis: two groups only, no global test
+  expect_null(nm_wasserstein(runs, c("CLCR", "CT01"), n_perm = 50)$global)
+  # categorical covariate with three levels: all the pairs, not only the reference
+  d <- s$cov; d$GRP <- rep(1:3, 20)
+  w3 <- nm_wasserstein(runs, "GRP", data = d, n_perm = 100)
+  expect_equal(nrow(w3$tests[w3$tests$run == "base", ]), 2L)
+  e <- s$eta_base
+  expect_equal(w3$global$W_sum[1],
+               w1_quantile(e[d$GRP == 1], e[d$GRP == 2]) + w1_quantile(e[d$GRP == 1], e[d$GRP == 3]) +
+                 w1_quantile(e[d$GRP == 2], e[d$GRP == 3]), tolerance = 1e-4)
+})
+
+test_that("shrinkage of each group and warning when it differs", {
+  ct <- wass_study()$cov$CT01
+  # OMEGA(1,1) = 0.09: ETC of 36 % of OMEGA gives 20 %, 75 % of OMEGA gives 50 %
+  s <- wass_study_etc(ifelse(ct == 1, 0.75, 0.36) * 0.09)
+  runs <- file.path(s$root, c("base.reg", "final.reg"))
+  expect_warning(w <- nm_wasserstein(runs, "CT01", n_perm = 50), "Unequal eta-shrinkage")
+  expect_equal(w$tests$shrink_1, c(50, 50), tolerance = 1e-6)
+  expect_equal(w$tests$shrink_0, c(20, 20), tolerance = 1e-6)
+  expect_output(print(w), "Caution, unequal eta-shrinkage")
+  expect_no_warning(nm_wasserstein(runs, "CT01", n_perm = 50, max_shrink_diff = 31))
+  expect_no_warning(nm_wasserstein(runs, "CT01", n_perm = 50, max_shrink_diff = Inf))
+  expect_error(nm_wasserstein(runs, "CT01", n_perm = 50, max_shrink_diff = -1), "max_shrink_diff")
+  # levels 2 and 3 differ from each other, not from the reference level 1
+  d <- s$cov; d$GRP <- rep(1:3, 20)
+  s3 <- wass_study_etc(c(0.5, 0.42, 0.58)[d$GRP] * 0.09)
+  r3 <- file.path(s3$root, "base.reg")
+  expect_warning(nm_wasserstein(r3, "GRP", data = d, n_perm = 50), "over the groups")
+  # same shrinkage: no warning
+  s2 <- wass_study_etc(rep(0.5 * 0.09, 60))
+  expect_no_warning(nm_wasserstein(file.path(s2$root, "base.reg"), "CT01", n_perm = 50))
+  # no ETC in the .phi file: shrinkage unknown, no warning
+  s0 <- wass_study()
+  expect_no_warning(w0 <- nm_wasserstein(file.path(s0$root, "base.reg"), "CT01", n_perm = 50))
+  expect_true(all(is.na(w0$tests$shrink_1)))
+  expect_output(print(w0), "Wasserstein")
+})
+
+test_that("on the example runs, the ETC-based shrinkage is close to the usual one", {
+  ex <- system.file("extdata", "example", package = "nmpilot")
+  w <- nm_wasserstein(file.path(ex, "run2.reg"), "WT", n_perm = 50, continuous = "pairwise")
+  sh <- unique(c(w$tests$shrink_1, w$tests$shrink_0))
+  expect_length(sh, 4L)
+  expect_lt(abs(mean(sh) - w$r2w$shrinkage_pct), 5)
+})

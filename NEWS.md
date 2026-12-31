@@ -11,6 +11,23 @@
   or of `$PRED`); the control stream of the run is not modified. Before, the
   VPC runs were launched after a warning and failed.
 
+# nmpilot 0.9.4
+
+* `nm_wasserstein()`: the eta-shrinkage of each group compared is given in
+  `tests` (`shrink_1`, `shrink_0`, from the conditional variances `ETC` of the
+  `.phi` file), with a warning when the two groups differ by more than
+  `max_shrink_diff` percentage points (new argument, 10 by default). With
+  unequal shrinkage (e.g. rich and sparse sampling), the distributions of the
+  estimated ETA differ without any covariate effect and the test rejects too
+  often.
+
+* `nm_wasserstein()`: new global test for covariates with at least three
+  groups (quartiles with `continuous = "pairwise"`, categorical covariates
+  with three levels or more), in the new element `global`: sum of the
+  Wasserstein distances over all the pairs of groups, with one permutation
+  test and no Bonferroni correction. The columns already in `tests` keep
+  their values.
+
 * `nm_sim_library()` and `nm_write_lib_ctl()`, enterohepatic structures
   (`po_ehc_*`): the gallbladder emptying rate is now switched in `$PK` with
   `MPAST()` at the model event times `MTIME()`, instead of tests on `T` in

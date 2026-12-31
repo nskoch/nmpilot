@@ -66,6 +66,29 @@ wp <- nm_wasserstein(c(BASE = file.path(ex, "run1.reg")), covariates = "WT",
 wp$tests[, c("comparison", "W", "p_W", "p_W_adj")]
 ```
 
+With three groups or more, a global test is also given: the sum of the
+distances over all the pairs of groups, tested with a single permutation of
+the subjects between groups. It gives one p-value per covariate, without
+Bonferroni correction.
+
+```{r global}
+wp$global
+```
+
+## Shrinkage of the groups
+
+The method compares *estimated* ETA. When one group has less information per
+subject than the other (for instance sparse and rich sampling), its estimates
+are more shrunk towards 0: the two distributions differ even if the covariate
+has no effect. `tests` gives the eta-shrinkage of the two groups (`shrink_1`,
+`shrink_0`), and a warning is given when they differ by more than
+`max_shrink_diff` points (10 by default). In that case, a small p-value is not
+evidence of a covariate effect.
+
+```{r shrink}
+w$tests[, c("run", "covariate", "comparison", "p_W", "shrink_1", "shrink_0")]
+```
+
 ## Inputs
 
 `runs` takes run directories of any name (`run1.reg`, `run1.nm7`, `run1/`) or

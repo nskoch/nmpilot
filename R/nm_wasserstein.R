@@ -63,6 +63,56 @@
   list(W = w_obs, p = (sum(w_perm >= w_obs) + 1) / (n_perm + 1))
 }
 
+# Global test over G >= 3 groups: the statistic is the sum of W1 over all pairs
+# of groups, and one permutation of the group labels gives one p-value, so that
+# no correction for multiple comparisons is needed. `g`: group of each value.
+#   p = (number of permuted sums >= observed sum + 1) / (n_perm + 1)
+.nm_w_global <- function(x, g, n_perm = 10000L, seed = NULL) {
+  x <- as.numeric(x)
+  ok <- is.finite(x) & !is.na(g)
+  x <- x[ok]; g <- as.integer(factor(g[ok]))
+  size <- tabulate(g)
+  if (length(size) < 3L || any(size < 2L))
+    return(list(W = NA_real_, p = NA_real_, n_groups = length(size), n = length(x)))
+  if (!is.null(seed)) {
+    old <- if (exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv()) else NULL
+    on.exit(if (is.null(old)) rm(".Random.seed", envir = globalenv())
+            else assign(".Random.seed", old, envir = globalenv()), add = TRUE)
+    set.seed(seed)
+  }
+  n <- length(x)
+  o <- order(x); step <- diff(x[o]); lab <- g[o]
+  pairs <- utils::combn(length(size), 2)
+  # One column of `m` per set of labels, in the order of the sorted values.
+  stat <- function(m) {
+    ecdf <- lapply(seq_along(size), function(k)
+      apply(m == k, 2, cumsum)[-n, , drop = FALSE] / size[k])
+    w <- 0
+    for (j in seq_len(ncol(pairs)))
+      w <- w + colSums(abs(ecdf[[pairs[1, j]]] - ecdf[[pairs[2, j]]]) * step)
+    w
+  }
+  obs <- stat(matrix(lab, n))
+  above <- 0; done <- 0L
+  while (done < n_perm) {                    # by blocks, to limit the memory used
+    b <- min(1000L, n_perm - done)
+    m <- vapply(seq_len(b), function(i) sample(lab), integer(n))
+    above <- above + sum(stat(m) >= obs - 1e-12)
+    done <- done + b
+  }
+  list(W = obs, p = (above + 1) / (n_perm + 1), n_groups = length(size), n = n)
+}
+
+# Eta-shrinkage (%) of a group of subjects, from the conditional variances of
+# the .phi file (ETC): 100 * (1 - sqrt(1 - mean(ETC) / OMEGA)). Same scale as
+# 1 - sd(EBE)/sqrt(OMEGA), but it measures the information of the data only: a
+# group whose true ETA are more dispersed does not change it.
+.nm_w_group_shrinkage <- function(etc, omega) {
+  etc <- etc[is.finite(etc)]
+  if (!length(etc) || !is.finite(omega) || omega <= 0) return(NA_real_)
+  100 * (1 - sqrt(max(0, 1 - mean(etc) / omega)))
+}
+
 
 # ---- Inputs -------------------------------------------------------------------
 
@@ -232,6 +282,26 @@
 #'   pairwise analysis of the original article. Adjusted p-values
 #'   (`p_W_adj`, `p_t_adj`) use the Bonferroni correction over the
 #'   comparisons of the same covariate within a run.
+#' @param max_shrink_diff Largest difference of eta-shrinkage between two
+#'   compared groups, in percentage points (default 10); above it, a warning
+#'   is given. See the section on unequal shrinkage. `Inf` turns it off.
+#'
+#' @section Unequal shrinkage between groups:
+#' The test compares the distributions of the *estimated* ETA. Shrinkage
+#' narrows them, so two groups with the same true ETA but a different amount
+#' of information per subject (for instance rich and sparse sampling) have
+#' different distributions of estimates, and the test rejects although the
+#' covariate has no effect. The shrinkage of each group is therefore given
+#' (`shrink_1`, `shrink_0`), computed from the conditional variances of the
+#' `.phi` file (`ETC`) as `1 - sqrt(1 - mean(ETC)/OMEGA)`, on the scale of the
+#' usual eta-shrinkage. The default limit of 10 points comes from simulations
+#' (one compartment, oral dose, 30 % IIV, 25 or 75 subjects per group): the
+#' false positive rate of the test was 5 to 8 % for a difference of 6 points
+#' and 9 to 20 % for 12 points; it already reached 14 % for 8 points with 75
+#' subjects per group, so the absence of a warning is not a guarantee. With
+#' few subjects per quartile and sparse sampling, the limit can also be
+#' exceeded by chance. A warning calls for caution; it does not correct the
+#' p-value.
 #'
 #' @return An object of class `nm_wasserstein`, a list with:
 #'   \describe{
@@ -239,7 +309,16 @@
 #'       `covariate`, `type`, `comparison`, `n_1`, `n_0`, `W`, `p_W`,
 #'       `t_stat`, `p_t`, and the Bonferroni-adjusted `p_W_adj` and `p_t_adj`
 #'       (equal to `p_W` and `p_t` when a covariate gives a single
-#'       comparison).}
+#'       comparison), then the eta-shrinkage of each group in percent,
+#'       `shrink_1` and `shrink_0` (`NA` without `ETC` in the `.phi` file or
+#'       without `.ext`).}
+#'     \item{`global`}{one row per run x covariate with at least three groups
+#'       (quartiles with `continuous = "pairwise"`, categorical covariate with
+#'       three levels or more), otherwise `NULL`: `run`, `covariate`,
+#'       `n_groups`, `n`, `W_sum` (sum of `W` over all the pairs of groups),
+#'       `p_W_global` (a single permutation test of this sum, which needs no
+#'       Bonferroni correction), and the lowest and highest eta-shrinkage of
+#'       the groups, `shrink_min` and `shrink_max`.}
 #'     \item{`r2w`}{one row per run: `run`, `eta`, `n`, `W_to_zero`, `R2W`
 #'       (`1 - W_to_zero / W_to_zero[ref]`), `omega` and `shrinkage_pct`
 #'       (eta-shrinkage `1 - sd(EBE)/sqrt(omega)`, when the `.ext` is found).
@@ -276,8 +355,12 @@
 #' @export
 nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
                            n_perm = 10000L, seed = 2025L, max_levels = 5L,
-                           continuous = c("extremes", "pairwise")) {
+                           continuous = c("extremes", "pairwise"),
+                           max_shrink_diff = 10) {
   continuous <- match.arg(continuous)
+  if (!is.numeric(max_shrink_diff) || length(max_shrink_diff) != 1L ||
+      is.na(max_shrink_diff) || max_shrink_diff < 0)
+    stop("`max_shrink_diff` must be a single number, 0 or more.", call. = FALSE)
   if (!length(runs)) stop("`runs` is empty.", call. = FALSE)
   if (!length(covariates)) stop("`covariates` is empty.", call. = FALSE)
   n_perm <- as.integer(n_perm)
@@ -307,6 +390,8 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
     if (!length(col)) stop("ETA(", k, ") not found in ", f$phi, call. = FALSE)
     e <- data.frame(run = labels[i], ID = as.numeric(phi$ID),
                     ETA = as.numeric(phi[[col]]), stringsAsFactors = FALSE)
+    etc <- sprintf("ETC(%d,%d)", k, k)
+    e$ETC <- if (etc %in% names(phi)) as.numeric(phi[[etc]]) else NA_real_
     ebe[[i]] <- e
     om <- .nm_w_omega(f$ext, k)
     r2[[i]] <- data.frame(run = labels[i], eta = sprintf("ETA(%d)", k),
@@ -337,7 +422,10 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
       comparison = gr$comparison, n_1 = sum(is.finite(x1)), n_0 = sum(is.finite(x0)),
       W = ws$W, p_W = ws$p,
       t_stat = if (is.null(tt)) NA_real_ else unname(tt$statistic),
-      p_t = if (is.null(tt)) NA_real_ else tt$p.value, stringsAsFactors = FALSE)
+      p_t = if (is.null(tt)) NA_real_ else tt$p.value,
+      shrink_1 = .nm_w_group_shrinkage(e$ETC[e$ID %in% gr$group_1], r2w$omega[i]),
+      shrink_0 = .nm_w_group_shrinkage(e$ETC[e$ID %in% gr$group_0], r2w$omega[i]),
+      stringsAsFactors = FALSE)
     long[[k]] <- rbind(
       data.frame(run = labels[i], covariate = gr$covariate, comparison = gr$comparison,
                  group = gr$label_1, ETA = x1, stringsAsFactors = FALSE),
@@ -349,16 +437,66 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
   m <- stats::ave(seq_len(nrow(tests)), tests$run, tests$covariate, FUN = length)
   tests$p_W_adj <- pmin(1, tests$p_W * m)
   tests$p_t_adj <- pmin(1, tests$p_t * m)
+  tests <- tests[, c(setdiff(names(tests), c("shrink_1", "shrink_0")), "shrink_1", "shrink_0")]
   long <- do.call(rbind, long); rownames(long) <- NULL
   long$run <- factor(long$run, levels = labels)
 
+  # Global test of the covariates with at least three groups.
+  global <- list()
+  gcov <- vapply(groups, `[[`, "", "covariate")
+  for (i in seq_along(runs)) for (cv in unique(gcov)) {
+    gs <- groups[gcov == cv]
+    ids <- c(lapply(gs, `[[`, "group_1"), lapply(gs, `[[`, "group_0"))
+    ids <- ids[!duplicated(c(vapply(gs, `[[`, "", "label_1"), vapply(gs, `[[`, "", "label_0")))]
+    if (length(ids) < 3L) next
+    e <- ebe[[i]]
+    lab <- rep(NA_integer_, nrow(e))
+    for (j in seq_along(ids)) lab[e$ID %in% ids[[j]]] <- j
+    k <- k + 1L                              # seeds after those of the tests above
+    wg <- .nm_w_global(e$ETA, lab, n_perm = n_perm, seed = seed + k)
+    sh <- vapply(seq_along(ids), function(j)
+      .nm_w_group_shrinkage(e$ETC[lab %in% j], r2w$omega[i]), numeric(1))
+    global[[length(global) + 1L]] <- data.frame(
+      run = labels[i], covariate = cv, n_groups = wg$n_groups, n = wg$n,
+      W_sum = wg$W, p_W_global = wg$p,
+      shrink_min = if (all(is.na(sh))) NA_real_ else min(sh, na.rm = TRUE),
+      shrink_max = if (all(is.na(sh))) NA_real_ else max(sh, na.rm = TRUE),
+      stringsAsFactors = FALSE)
+  }
+  global <- if (length(global)) do.call(rbind, global) else NULL
+
+  uneven <- .nm_w_uneven(tests, global, max_shrink_diff)
+  if (length(uneven))
+    warning("Unequal eta-shrinkage between the groups compared (more than ",
+            max_shrink_diff, " points): ", paste(uneven, collapse = "; "),
+            ". The estimated ETA can then differ between groups without any ",
+            "covariate effect: a small p-value is not evidence of an effect. ",
+            "See the section on unequal shrinkage in ?nm_wasserstein.", call. = FALSE)
+
   structure(list(
-    tests = tests, r2w = r2w, data = long,
+    tests = tests, global = global, r2w = r2w, data = long,
     settings = list(runs = stats::setNames(unname(unlist(runs)), labels),
                     covariates = covariates, eta = eta, ref = labels[ref_i],
                     n_perm = n_perm, seed = seed, max_levels = max_levels,
-                    continuous = continuous)),
+                    continuous = continuous, max_shrink_diff = max_shrink_diff)),
     class = "nm_wasserstein")
+}
+
+
+# Comparisons whose groups differ in shrinkage by more than `limit` points.
+.nm_w_uneven <- function(tests, global, limit) {
+  d <- abs(tests$shrink_1 - tests$shrink_0)
+  i <- which(d > limit)
+  out <- sprintf("%s, %s %s (%.0f %% and %.0f %%)", tests$run[i], tests$covariate[i],
+                 tests$comparison[i], tests$shrink_1[i], tests$shrink_0[i])
+  if (!is.null(global)) {
+    # A pair of levels not compared above (categorical covariate) is reported here.
+    j <- which(global$shrink_max - global$shrink_min > limit &
+                 !paste(global$run, global$covariate) %in% paste(tests$run[i], tests$covariate[i]))
+    out <- c(out, sprintf("%s, %s (%.0f %% to %.0f %% over the groups)", global$run[j],
+                          global$covariate[j], global$shrink_min[j], global$shrink_max[j]))
+  }
+  out
 }
 
 
@@ -381,8 +519,24 @@ print.nm_wasserstein <- function(x, ...) {
   t$p_W <- .nm_w_fmt_p(t$p_W); t$p_t <- .nm_w_fmt_p(t$p_t)
   t$p_W_adj <- .nm_w_fmt_p(t$p_W_adj); t$p_t_adj <- .nm_w_fmt_p(t$p_t_adj)
   if (!adj) t$p_W_adj <- t$p_t_adj <- NULL
+  shrink <- any(is.finite(c(t$shrink_1, t$shrink_0)))
+  if (shrink) { t$shrink_1 <- round(t$shrink_1, 1); t$shrink_0 <- round(t$shrink_0, 1) }
+  else t$shrink_1 <- t$shrink_0 <- NULL
   print(t, row.names = FALSE)
   if (adj) cat("p_W_adj, p_t_adj: Bonferroni over the comparisons of each covariate.\n")
+  if (shrink) cat("shrink_1, shrink_0: eta-shrinkage (%) of the two groups compared.\n")
+  if (!is.null(x$global)) {
+    cat("\nGlobal test (sum of W over all the pairs of groups, one permutation test):\n")
+    g <- x$global
+    g$W_sum <- signif(g$W_sum, 3); g$p_W_global <- .nm_w_fmt_p(g$p_W_global)
+    g$shrink_min <- round(g$shrink_min, 1); g$shrink_max <- round(g$shrink_max, 1)
+    print(g, row.names = FALSE)
+  }
+  uneven <- .nm_w_uneven(x$tests, x$global, x$settings$max_shrink_diff)
+  if (length(uneven))
+    cat("\nCaution, unequal eta-shrinkage between groups (more than ",
+        x$settings$max_shrink_diff, " points):\n", paste0("  ", uneven, "\n"),
+        "A small p-value may come from the shrinkage, not from the covariate.\n", sep = "")
   cat("\nWasserstein-based R2 (R2W = 1 - W/W_ref, W = distance of the ETA to 0):\n")
   r <- x$r2w
   r$W_to_zero <- signif(r$W_to_zero, 3); r$R2W <- round(r$R2W, 3)
