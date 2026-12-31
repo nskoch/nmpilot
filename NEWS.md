@@ -1,4 +1,4 @@
-# nmpilot (development version)
+# nmpilot 0.9.4
 
 * `nm_wasserstein()`: the eta-shrinkage of each group compared is given in
   `tests` (`shrink_1`, `shrink_0`, from the conditional variances `ETC` of the
