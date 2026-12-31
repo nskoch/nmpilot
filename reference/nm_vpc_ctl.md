@@ -99,9 +99,11 @@ one row per VPC run (`_orig` and `_sim`).
 
 ## Details
 
-The `$PK` block of the source control stream must contain a line of the
-form `NSIM = <value>` which will be replaced by `NSIM = 1` in
-`_orig.ctl` and `NSIM = IREP` in `_sim.ctl`.
+The replicate number is read from a variable `NSIM`, equal to 1 in
+`_orig.ctl` and to `IREP` in `_sim.ctl`. If the source control stream
+already has a line `NSIM = <value>`, this line is replaced; otherwise
+the line is added at the end of `$PK` (or `$PRED`). The source control
+stream itself is not modified.
 
 Final parameter estimates are read from the `.ext` file of the
 estimation run (row `-1000000000`) and written as `FIX` values in both

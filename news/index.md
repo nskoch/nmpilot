@@ -1,5 +1,21 @@
 # Changelog
 
+## nmpilot (development version)
+
+- [`nm_write_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_write_ctl.md):
+  a small initial variance is no longer rounded to 0. The variances of
+  `$OMEGA` and `$SIGMA` were written with 3 decimals, so that an
+  additive variance of 0.000377, for example, gave `$SIGMA 0`, which
+  NM-TRAN refuses without `FIX`. They now keep 3 significant digits when
+  3 decimals would change them by more than 5 %; the other values are
+  written as before.
+
+- [`nm_vpc_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_vpc_ctl.md):
+  the line `NSIM = 1` is no longer required in `$PK`. When it is absent,
+  it is added to the two VPC control streams (at the end of `$PK`, or of
+  `$PRED`); the control stream of the run is not modified. Before, the
+  VPC runs were launched after a warning and failed.
+
 ## nmpilot 0.9.4
 
 - [`nm_wasserstein()`](https://nskoch.github.io/nmpilot/reference/nm_wasserstein.md):

@@ -21,7 +21,7 @@ Both control streams are then launched via nm_run."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">nmpilot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.4.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -49,7 +49,7 @@ Both control streams are then launched via nm_run."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Generate VPC control streams and launch NONMEM runs</h1>
-      <small class="dont-index">Source: <a href="https://github.com/nskoch/nmpilot/blob/v0.9.4/R/nm_vpc_ctl.R" class="external-link"><code>R/nm_vpc_ctl.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/nskoch/nmpilot/blob/main/R/nm_vpc_ctl.R" class="external-link"><code>R/nm_vpc_ctl.R</code></a></small>
       <div class="d-none name"><code>nm_vpc_ctl.Rd</code></div>
     </div>
 
@@ -146,9 +146,11 @@ row per VPC run (<code>_orig</code> and <code>_sim</code>).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The <code>$PK</code> block of the source control stream must contain a line of
-the form <code>NSIM = &lt;value&gt;</code> which will be replaced by <code>NSIM = 1</code>
-in <code>_orig.ctl</code> and <code>NSIM = IREP</code> in <code>_sim.ctl</code>.</p>
+    <p>The replicate number is read from a variable <code>NSIM</code>, equal to 1 in
+<code>_orig.ctl</code> and to <code>IREP</code> in <code>_sim.ctl</code>. If the source
+control stream already has a line <code>NSIM = &lt;value&gt;</code>, this line is
+replaced; otherwise the line is added at the end of <code>$PK</code> (or
+<code>$PRED</code>). The source control stream itself is not modified.</p>
 <p>Final parameter estimates are read from the <code>.ext</code> file of the
 estimation run (row <code>-1000000000</code>) and written as <code>FIX</code> values
 in both generated control streams.</p>
