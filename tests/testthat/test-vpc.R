@@ -161,3 +161,30 @@ test_that(".fit tables: no record is lost, with or without header lines", {
   expect_equal(nrow(x2), 3L)
   expect_equal(x2$DV[1], 2)
 })
+
+test_that("NSIM is replaced where it is, or added when it is absent", {
+  set <- nmpilot:::.nm_vpc_set_nsim
+  base <- c("$PROB x", "$PK", "  CL = THETA(1)", "  V = THETA(2)", "", "$ERROR", "  Y = F + EPS(1)")
+  # absent: added at the end of $PK
+  expect_no_warning(o <- set(base, "orig"))
+  expect_equal(o, append(base, "  NSIM = 1", after = 4))
+  expect_equal(set(base, "sim")[5], "  NSIM = IREP")
+  # present in $PK or in $ERROR: replaced once, nothing added
+  for (k in c(2, 6)) {
+    y <- append(base, "  nsim = 1", after = k)
+    z <- set(y, "sim")
+    expect_length(z, length(y))
+    expect_equal(which(grepl("NSIM = IREP", z)), k + 1)
+  }
+  # code on the record line, no blank line, $PRED model
+  expect_equal(set(c("$PK CL = THETA(1)", "$ERROR Y = F"), "orig"),
+               c("$PK CL = THETA(1)", "  NSIM = 1", "$ERROR Y = F"))
+  expect_equal(set(c("$PROB x", "$PRED", "  Y = THETA(1)"), "sim")[4], "  NSIM = IREP")
+  # a verbatim "LAST section stays last
+  expect_equal(set(c("$PK", " CL = THETA(1)", "\"LAST", "\" X = 1", "$ERROR"), "orig")[3], "  NSIM = 1")
+  # NSIM in a comment or in $TABLE is not an assignment
+  expect_equal(sum(grepl("NSIM = 1", set(c("$PK", "; NSIM = 1", " CL = 1", "$TABLE NSIM"), "orig"))), 2L)
+  # NSIM as a data item, or no code block: not added, with a warning
+  expect_warning(set(c("$INPUT ID NSIM DV", "$PK", " CL = 1"), "orig"), "data item")
+  expect_warning(set("$PROB x", "orig"), "No \\$PK")
+})

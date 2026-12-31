@@ -85,27 +85,54 @@ NULL
   ctl[-unique(remove)]
 }
 
-# Set NSIM line in $PK block
+# Line numbers of the NSIM assignments in $PK, $PRED or $ERROR
+.nm_vpc_nsim_lines <- function(ctl) {
+  rec <- cumsum(grepl("^\\s*\\$[A-Za-z]", ctl))
+  heads <- ctl[match(rec, rec)]
+  in_code <- grepl("^\\s*\\$(PK|PRED|ERR[A-Z]*)\\b", heads, ignore.case = TRUE)
+  which(in_code & grepl("^\\s*(\\$[A-Za-z]+\\s+)?NSIM\\s*=", ctl, ignore.case = TRUE))
+}
+
+# Names in $INPUT (upper case, comments removed)
+.nm_vpc_input_items <- function(ctl) {
+  rec <- cumsum(grepl("^\\s*\\$[A-Za-z]", ctl))
+  heads <- ctl[match(rec, rec)]
+  x <- sub(";.*", "", ctl[grepl("^\\s*\\$INP", heads, ignore.case = TRUE)])
+  toupper(unlist(strsplit(paste(x, collapse = " "), "[ ,=\t]+")))
+}
+
+# Set the NSIM line (replicate number): replaced where it is, or added at the
+# end of $PK (of $PRED without $PK), before a verbatim "LAST section.
 .nm_vpc_set_nsim <- function(ctl, mode = c("orig", "sim")) {
-  mode        <- match.arg(mode)
-  replacement <- if (mode == "orig") "  NSIM = 1" else "  NSIM = IREP"
+  mode  <- match.arg(mode)
+  value <- if (mode == "orig") "NSIM = 1" else "NSIM = IREP"
 
-  pk_start <- grep("^\\s*\\$PK\\b", ctl, ignore.case = TRUE)[1]
-  if (is.na(pk_start)) return(ctl)
-
-  all_rec <- grep("^\\s*\\$[A-Za-z]", ctl, ignore.case = TRUE)
-  pk_end  <- all_rec[all_rec > pk_start][1] - 1
-  if (is.na(pk_end)) pk_end <- length(ctl)
-
-  pk_lines <- ctl[pk_start:pk_end]
-  nsim_idx <- grep("^\\s*NSIM\\s*=", pk_lines, ignore.case = TRUE)
-
-  if (length(nsim_idx) > 0) {
-    ctl[pk_start + nsim_idx[1] - 1] <- replacement
-  } else {
-    warning("NSIM line not found in $PK - not modified.")
+  idx <- .nm_vpc_nsim_lines(ctl)
+  if (length(idx) > 0) {
+    ctl[idx] <- ifelse(grepl("^\\s*\\$", ctl[idx]),
+                       sub("^(\\s*\\$[A-Za-z]+).*", paste0("\\1 ", value), ctl[idx]),
+                       paste0("  ", value))
+    return(ctl)
   }
-  ctl
+
+  start <- grep("^\\s*\\$PK\\b", ctl, ignore.case = TRUE)[1]
+  if (is.na(start)) start <- grep("^\\s*\\$PRED\\b", ctl, ignore.case = TRUE)[1]
+  if (is.na(start)) {
+    warning("No $PK or $PRED block found: NSIM line not added.")
+    return(ctl)
+  }
+  all_rec <- grep("^\\s*\\$[A-Za-z]", ctl)
+  input   <- .nm_vpc_input_items(ctl)
+  if ("NSIM" %in% input) {
+    warning("NSIM is a data item of $INPUT: NSIM line not added.")
+    return(ctl)
+  }
+  end     <- all_rec[all_rec > start][1] - 1
+  if (is.na(end)) end <- length(ctl)
+  last <- grep("^\\s*\"\\s*LAST\\b", ctl[start:end], ignore.case = TRUE)[1]
+  if (!is.na(last)) end <- start + last - 2
+  while (end > start && !nzchar(trimws(ctl[end]))) end <- end - 1
+  append(ctl, paste0("  ", value), after = end)
 }
 
 # Build _orig.ctl: MAXEVAL=0 estimation, NSIM=1
@@ -199,9 +226,11 @@ NULL
 #'   row per VPC run (\code{_orig} and \code{_sim}).
 #'
 #' @details
-#' The \code{$PK} block of the source control stream must contain a line of
-#' the form \code{NSIM = <value>} which will be replaced by \code{NSIM = 1}
-#' in \code{_orig.ctl} and \code{NSIM = IREP} in \code{_sim.ctl}.
+#' The replicate number is read from a variable \code{NSIM}, equal to 1 in
+#' \code{_orig.ctl} and to \code{IREP} in \code{_sim.ctl}. If the source
+#' control stream already has a line \code{NSIM = <value>}, this line is
+#' replaced; otherwise the line is added at the end of \code{$PK} (or
+#' \code{$PRED}). The source control stream itself is not modified.
 #'
 #' Final parameter estimates are read from the \code{.ext} file of the
 #' estimation run (row \code{-1000000000}) and written as \code{FIX} values
@@ -273,6 +302,8 @@ nm_vpc_ctl <- function(
   orig_name <- paste0(run_name, "_orig")
   orig_ctl  <- file.path(analysis_dir, paste0(orig_name, ".ctl"))
   orig_lines <- .nm_vpc_build_orig_ctl(ctl_base, estimates, run_name)
+  if (verbose && !length(.nm_vpc_nsim_lines(ctl_base)) && length(.nm_vpc_nsim_lines(orig_lines)))
+    message("No NSIM line in the control stream: added to the two VPC control streams.")
   writeLines(orig_lines, orig_ctl)
   if (verbose) message("Written: ", orig_ctl)
 

@@ -99,11 +99,15 @@
   format(x, trim = TRUE, scientific = FALSE)
 }
 
-# Compact format of initial variances: at most 3 decimals.
+# Compact format of initial variances: 3 decimals, or 3 significant digits
+# when 3 decimals would change the value by more than 5 % (a small variance
+# must not become 0: NM-TRAN refuses an initial variance of 0 without FIX).
 .nm_ctl_fmt_var <- function(x, digits = 3L) {
   x <- as.numeric(x)
   if (!is.finite(x)) return(as.character(x))
-  format(round(x, digits), trim = TRUE, scientific = FALSE, nsmall = 0)
+  r <- round(x, digits)
+  if (abs(r - x) > 0.05 * abs(x)) r <- signif(x, 3L)
+  format(r, trim = TRUE, scientific = FALSE, nsmall = 0)
 }
 
 # Exact conversion of a CV% of a log-normal parameter P = TVP*EXP(ETA)

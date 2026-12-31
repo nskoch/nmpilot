@@ -150,3 +150,23 @@ test_that("transformations accept a file and write a file", {
   expect_true(any(grepl("MU_1", readLines(out), fixed = TRUE)))
   expect_error(nm_ctl_mu(tempfile(fileext = ".ctl")), "not found")
 })
+
+test_that("a small initial variance is not rounded to 0", {
+  f <- nmpilot:::.nm_ctl_fmt_var
+  expect_equal(f(0.000377), "0.000377")
+  expect_equal(f(0.00000012345), "0.000000123")
+  # values already well written with 3 decimals are unchanged
+  expect_equal(vapply(c(0.09, 0.0392, 0.1484, 0.034, 1, 0), f, character(1)),
+               c("0.09", "0.039", "0.148", "0.034", "1", "0"))
+  cols <- c("ID", "TIME", "AMT", "DV", "EVID", "MDV", "CMT")
+  x <- nm_write_ctl(input = cols, error = "combined", sigma_init = c(prop = 0.034, add = 0.000377))
+  expect_true(any(grepl("^\\$SIGMA 0.000377 ; ERR\\(2\\) additive", x)))
+  b <- nm_write_ctl(input = cols, error = "combined", sigma_init = c(prop = 0.034, add = 0.000377),
+                    sigma_structure = "block")
+  expect_true("0 0.000377" %in% trimws(b))
+  # no variance of 0 without FIX, from the suggestion on the example project
+  ex <- system.file("extdata", "example", "example_data.csv", package = "nmpilot")
+  s <- suppressMessages(nm_suggest_model(ex))
+  y <- nm_write_ctl(from = s, candidate = 1)
+  expect_false(any(grepl("^\\$(OMEGA|SIGMA) 0 *(;|$)", y)))
+})

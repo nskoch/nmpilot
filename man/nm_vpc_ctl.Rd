@@ -71,9 +71,11 @@ final estimates fixed, producing observed predictions (\code{_orig.fit}).
 Both control streams are then launched via \code{\link{nm_run}}.
 }
 \details{
-The \code{$PK} block of the source control stream must contain a line of
-the form \code{NSIM = <value>} which will be replaced by \code{NSIM = 1}
-in \code{_orig.ctl} and \code{NSIM = IREP} in \code{_sim.ctl}.
+The replicate number is read from a variable \code{NSIM}, equal to 1 in
+\code{_orig.ctl} and to \code{IREP} in \code{_sim.ctl}. If the source
+control stream already has a line \code{NSIM = <value>}, this line is
+replaced; otherwise the line is added at the end of \code{$PK} (or
+\code{$PRED}). The source control stream itself is not modified.
 
 Final parameter estimates are read from the \code{.ext} file of the
 estimation run (row \code{-1000000000}) and written as \code{FIX} values
