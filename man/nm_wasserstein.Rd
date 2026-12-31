@@ -14,7 +14,8 @@ nm_wasserstein(
   n_perm = 10000L,
   seed = 2025L,
   max_levels = 5L,
-  continuous = c("extremes", "pairwise")
+  continuous = c("extremes", "pairwise"),
+  max_shrink_diff = 10
 )
 
 \method{print}{nm_wasserstein}(x, ...)
@@ -54,6 +55,10 @@ pairwise analysis of the original article. Adjusted p-values
 (\code{p_W_adj}, \code{p_t_adj}) use the Bonferroni correction over the
 comparisons of the same covariate within a run.}
 
+\item{max_shrink_diff}{Largest difference of eta-shrinkage between two
+compared groups, in percentage points (default 10); above it, a warning
+is given. See the section on unequal shrinkage. \code{Inf} turns it off.}
+
 \item{x}{An \code{nm_wasserstein} object.}
 
 \item{...}{Ignored.}
@@ -65,7 +70,16 @@ An object of class \code{nm_wasserstein}, a list with:
 \code{covariate}, \code{type}, \code{comparison}, \code{n_1}, \code{n_0}, \code{W}, \code{p_W},
 \code{t_stat}, \code{p_t}, and the Bonferroni-adjusted \code{p_W_adj} and \code{p_t_adj}
 (equal to \code{p_W} and \code{p_t} when a covariate gives a single
-comparison).}
+comparison), then the eta-shrinkage of each group in percent,
+\code{shrink_1} and \code{shrink_0} (\code{NA} without \code{ETC} in the \code{.phi} file or
+without \code{.ext}).}
+\item{\code{global}}{one row per run x covariate with at least three groups
+(quartiles with \code{continuous = "pairwise"}, categorical covariate with
+three levels or more), otherwise \code{NULL}: \code{run}, \code{covariate},
+\code{n_groups}, \code{n}, \code{W_sum} (sum of \code{W} over all the pairs of groups),
+\code{p_W_global} (a single permutation test of this sum, which needs no
+Bonferroni correction), and the lowest and highest eta-shrinkage of
+the groups, \code{shrink_min} and \code{shrink_max}.}
 \item{\code{r2w}}{one row per run: \code{run}, \code{eta}, \code{n}, \code{W_to_zero}, \code{R2W}
 (\code{1 - W_to_zero / W_to_zero[ref]}), \code{omega} and \code{shrinkage_pct}
 (eta-shrinkage \code{1 - sd(EBE)/sqrt(omega)}, when the \code{.ext} is found).
@@ -87,6 +101,25 @@ model shows whether the signal has been removed. A Wasserstein-based R2
 (\code{R2W}) compares the distance of each run's ETA distribution to 0 with the
 one of a reference run.
 }
+\section{Unequal shrinkage between groups}{
+
+The test compares the distributions of the \emph{estimated} ETA. Shrinkage
+narrows them, so two groups with the same true ETA but a different amount
+of information per subject (for instance rich and sparse sampling) have
+different distributions of estimates, and the test rejects although the
+covariate has no effect. The shrinkage of each group is therefore given
+(\code{shrink_1}, \code{shrink_0}), computed from the conditional variances of the
+\code{.phi} file (\code{ETC}) as \code{1 - sqrt(1 - mean(ETC)/OMEGA)}, on the scale of the
+usual eta-shrinkage. The default limit of 10 points comes from simulations
+(one compartment, oral dose, 30 \% IIV, 25 or 75 subjects per group): the
+false positive rate of the test was 5 to 8 \% for a difference of 6 points
+and 9 to 20 \% for 12 points; it already reached 14 \% for 8 points with 75
+subjects per group, so the absence of a warning is not a guarantee. With
+few subjects per quartile and sparse sampling, the limit can also be
+exceeded by chance. A warning calls for caution; it does not correct the
+p-value.
+}
+
 \examples{
 \dontrun{
 w <- nm_wasserstein(
