@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nmpilot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.3.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -111,6 +111,12 @@ found from the model code.</p>
 <span><span class="co">#&gt;   BASE      GENO categorical     1 vs 0  15  45 0.5740 &lt; 0.001   6.28 &lt; 0.001</span></span>
 <span><span class="co">#&gt;  FINAL        WT  continuous   Q4 vs Q1  15  15 0.1010   0.395  -0.77   0.450</span></span>
 <span><span class="co">#&gt;  FINAL      GENO categorical     1 vs 0  15  45 0.0524   0.887  -0.04   0.969</span></span>
+<span><span class="co">#&gt;  shrink_1 shrink_0</span></span>
+<span><span class="co">#&gt;       2.2      1.5</span></span>
+<span><span class="co">#&gt;       1.4      2.0</span></span>
+<span><span class="co">#&gt;       4.4      2.9</span></span>
+<span><span class="co">#&gt;       2.8      3.9</span></span>
+<span><span class="co">#&gt; shrink_1, shrink_0: eta-shrinkage (%) of the two groups compared.</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Wasserstein-based R2 (R2W = 1 - W/W_ref, W = distance of the ETA to 0):</span></span>
 <span><span class="co">#&gt;    run    eta  n W_to_zero   R2W  omega shrinkage_pct</span></span>
@@ -140,6 +146,34 @@ model, the two distributions overlap.</p>
 <span><span class="co">#&gt; 4   Q3 vs Q2 0.2380052 0.1489255 0.8935532</span></span>
 <span><span class="co">#&gt; 5   Q4 vs Q2 0.1601287 0.2763618 1.0000000</span></span>
 <span><span class="co">#&gt; 6   Q4 vs Q3 0.1092407 0.8515742 1.0000000</span></span></code></pre></div>
+<p>With three groups or more, a global test is also given: the sum of
+the distances over all the pairs of groups, tested with a single
+permutation of the subjects between groups. It gives one p-value per
+covariate, without Bonferroni correction.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">wp</span><span class="op">$</span><span class="va">global</span></span>
+<span><span class="co">#&gt;    run covariate n_groups  n     W_sum p_W_global shrink_min shrink_max</span></span>
+<span><span class="co">#&gt; 1 BASE        WT        4 60 0.9655577  0.4702649   1.465603   2.192139</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="shrinkage-of-the-groups">Shrinkage of the groups<a class="anchor" aria-label="anchor" href="#shrinkage-of-the-groups"></a>
+</h2>
+<p>The method compares <em>estimated</em> ETA. When one group has less
+information per subject than the other (for instance sparse and rich
+sampling), its estimates are more shrunk towards 0: the two
+distributions differ even if the covariate has no effect.
+<code>tests</code> gives the eta-shrinkage of the two groups
+(<code>shrink_1</code>, <code>shrink_0</code>), and a warning is given
+when they differ by more than <code>max_shrink_diff</code> points (10 by
+default). In that case, a small p-value is not evidence of a covariate
+effect.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">w</span><span class="op">$</span><span class="va">tests</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"run"</span>, <span class="st">"covariate"</span>, <span class="st">"comparison"</span>, <span class="st">"p_W"</span>, <span class="st">"shrink_1"</span>, <span class="st">"shrink_0"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;     run covariate comparison          p_W shrink_1 shrink_0</span></span>
+<span><span class="co">#&gt; 1  BASE        WT   Q4 vs Q1 0.5492253873 2.192139 1.465603</span></span>
+<span><span class="co">#&gt; 2  BASE      GENO     1 vs 0 0.0004997501 1.401625 1.962743</span></span>
+<span><span class="co">#&gt; 3 FINAL        WT   Q4 vs Q1 0.3948025987 4.382681 2.896270</span></span>
+<span><span class="co">#&gt; 4 FINAL      GENO     1 vs 0 0.8865567216 2.837200 3.870865</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="inputs">Inputs<a class="anchor" aria-label="anchor" href="#inputs"></a>

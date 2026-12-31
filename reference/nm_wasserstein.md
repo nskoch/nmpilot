@@ -22,7 +22,8 @@ nm_wasserstein(
   n_perm = 10000L,
   seed = 2025L,
   max_levels = 5L,
-  continuous = c("extremes", "pairwise")
+  continuous = c("extremes", "pairwise"),
+  max_shrink_diff = 10
 )
 
 # S3 method for class 'nm_wasserstein'
@@ -84,6 +85,12 @@ print(x, ...)
   the Bonferroni correction over the comparisons of the same covariate
   within a run.
 
+- max_shrink_diff:
+
+  Largest difference of eta-shrinkage between two compared groups, in
+  percentage points (default 10); above it, a warning is given. See the
+  section on unequal shrinkage. `Inf` turns it off.
+
 - x:
 
   An `nm_wasserstein` object.
@@ -101,7 +108,19 @@ An object of class `nm_wasserstein`, a list with:
   one row per run x covariate comparison: `run`, `covariate`, `type`,
   `comparison`, `n_1`, `n_0`, `W`, `p_W`, `t_stat`, `p_t`, and the
   Bonferroni-adjusted `p_W_adj` and `p_t_adj` (equal to `p_W` and `p_t`
-  when a covariate gives a single comparison).
+  when a covariate gives a single comparison), then the eta-shrinkage of
+  each group in percent, `shrink_1` and `shrink_0` (`NA` without `ETC`
+  in the `.phi` file or without `.ext`).
+
+- `global`:
+
+  one row per run x covariate with at least three groups (quartiles with
+  `continuous = "pairwise"`, categorical covariate with three levels or
+  more), otherwise `NULL`: `run`, `covariate`, `n_groups`, `n`, `W_sum`
+  (sum of `W` over all the pairs of groups), `p_W_global` (a single
+  permutation test of this sum, which needs no Bonferroni correction),
+  and the lowest and highest eta-shrinkage of the groups, `shrink_min`
+  and `shrink_max`.
 
 - `r2w`:
 
@@ -119,6 +138,25 @@ An object of class `nm_wasserstein`, a list with:
 - `settings`:
 
   the arguments used.
+
+## Unequal shrinkage between groups
+
+The test compares the distributions of the *estimated* ETA. Shrinkage
+narrows them, so two groups with the same true ETA but a different
+amount of information per subject (for instance rich and sparse
+sampling) have different distributions of estimates, and the test
+rejects although the covariate has no effect. The shrinkage of each
+group is therefore given (`shrink_1`, `shrink_0`), computed from the
+conditional variances of the `.phi` file (`ETC`) as
+`1 - sqrt(1 - mean(ETC)/OMEGA)`, on the scale of the usual
+eta-shrinkage. The default limit of 10 points comes from simulations
+(one compartment, oral dose, 30 % IIV, 25 or 75 subjects per group): the
+false positive rate of the test was 5 to 8 % for a difference of 6
+points and 9 to 20 % for 12 points; it already reached 14 % for 8 points
+with 75 subjects per group, so the absence of a warning is not a
+guarantee. With few subjects per quartile and sparse sampling, the limit
+can also be exceeded by chance. A warning calls for caution; it does not
+correct the p-value.
 
 ## References
 

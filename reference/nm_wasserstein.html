@@ -23,7 +23,7 @@ one of a reference run."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">nmpilot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.3.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -78,7 +78,8 @@ one of a reference run.</p>
 <span>  n_perm <span class="op">=</span> <span class="fl">10000L</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">2025L</span>,</span>
 <span>  max_levels <span class="op">=</span> <span class="fl">5L</span>,</span>
-<span>  continuous <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"extremes"</span>, <span class="st">"pairwise"</span><span class="op">)</span></span>
+<span>  continuous <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"extremes"</span>, <span class="st">"pairwise"</span><span class="op">)</span>,</span>
+<span>  max_shrink_diff <span class="op">=</span> <span class="fl">10</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'nm_wasserstein'</span></span>
@@ -141,6 +142,12 @@ pairwise analysis of the original article. Adjusted p-values
 comparisons of the same covariate within a run.</p></dd>
 
 
+<dt id="arg-max-shrink-diff">max_shrink_diff<a class="anchor" aria-label="anchor" href="#arg-max-shrink-diff"></a></dt>
+<dd><p>Largest difference of eta-shrinkage between two
+compared groups, in percentage points (default 10); above it, a warning
+is given. See the section on unequal shrinkage. <code>Inf</code> turns it off.</p></dd>
+
+
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
 <dd><p>An <code>nm_wasserstein</code> object.</p></dd>
 
@@ -156,7 +163,18 @@ comparisons of the same covariate within a run.</p></dd>
 <code>covariate</code>, <code>type</code>, <code>comparison</code>, <code>n_1</code>, <code>n_0</code>, <code>W</code>, <code>p_W</code>,
 <code>t_stat</code>, <code>p_t</code>, and the Bonferroni-adjusted <code>p_W_adj</code> and <code>p_t_adj</code>
 (equal to <code>p_W</code> and <code>p_t</code> when a covariate gives a single
-comparison).</p></dd>
+comparison), then the eta-shrinkage of each group in percent,
+<code>shrink_1</code> and <code>shrink_0</code> (<code>NA</code> without <code>ETC</code> in the <code>.phi</code> file or
+without <code>.ext</code>).</p></dd>
+
+<dt><code>global</code></dt>
+<dd><p>one row per run x covariate with at least three groups
+(quartiles with <code>continuous = "pairwise"</code>, categorical covariate with
+three levels or more), otherwise <code>NULL</code>: <code>run</code>, <code>covariate</code>,
+<code>n_groups</code>, <code>n</code>, <code>W_sum</code> (sum of <code>W</code> over all the pairs of groups),
+<code>p_W_global</code> (a single permutation test of this sum, which needs no
+Bonferroni correction), and the lowest and highest eta-shrinkage of
+the groups, <code>shrink_min</code> and <code>shrink_max</code>.</p></dd>
 
 <dt><code>r2w</code></dt>
 <dd><p>one row per run: <code>run</code>, <code>eta</code>, <code>n</code>, <code>W_to_zero</code>, <code>R2W</code>
@@ -174,6 +192,26 @@ used by <code><a href="plot.nm_wasserstein.html">plot.nm_wasserstein()</a></code
 
 
 </dl></div>
+    <div class="section level2">
+    <h2 id="unequal-shrinkage-between-groups">Unequal shrinkage between groups<a class="anchor" aria-label="anchor" href="#unequal-shrinkage-between-groups"></a></h2>
+
+
+<p>The test compares the distributions of the <em>estimated</em> ETA. Shrinkage
+narrows them, so two groups with the same true ETA but a different amount
+of information per subject (for instance rich and sparse sampling) have
+different distributions of estimates, and the test rejects although the
+covariate has no effect. The shrinkage of each group is therefore given
+(<code>shrink_1</code>, <code>shrink_0</code>), computed from the conditional variances of the
+<code>.phi</code> file (<code>ETC</code>) as <code>1 - sqrt(1 - mean(ETC)/OMEGA)</code>, on the scale of the
+usual eta-shrinkage. The default limit of 10 points comes from simulations
+(one compartment, oral dose, 30 % IIV, 25 or 75 subjects per group): the
+false positive rate of the test was 5 to 8 % for a difference of 6 points
+and 9 to 20 % for 12 points; it already reached 14 % for 8 points with 75
+subjects per group, so the absence of a warning is not a guarantee. With
+few subjects per quartile and sparse sampling, the limit can also be
+exceeded by chance. A warning calls for caution; it does not correct the
+p-value.</p>
+    </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Simon N, Hulot JS, von Fabeck K. Distribution-based covariate

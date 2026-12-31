@@ -47,6 +47,12 @@ w
 #>   BASE      GENO categorical     1 vs 0  15  45 0.5740 < 0.001   6.28 < 0.001
 #>  FINAL        WT  continuous   Q4 vs Q1  15  15 0.1010   0.395  -0.77   0.450
 #>  FINAL      GENO categorical     1 vs 0  15  45 0.0524   0.887  -0.04   0.969
+#>  shrink_1 shrink_0
+#>       2.2      1.5
+#>       1.4      2.0
+#>       4.4      2.9
+#>       2.8      3.9
+#> shrink_1, shrink_0: eta-shrinkage (%) of the two groups compared.
 #> 
 #> Wasserstein-based R2 (R2W = 1 - W/W_ref, W = distance of the ETA to 0):
 #>    run    eta  n W_to_zero   R2W  omega shrinkage_pct
@@ -86,6 +92,38 @@ wp$tests[, c("comparison", "W", "p_W", "p_W_adj")]
 #> 4   Q3 vs Q2 0.2380052 0.1489255 0.8935532
 #> 5   Q4 vs Q2 0.1601287 0.2763618 1.0000000
 #> 6   Q4 vs Q3 0.1092407 0.8515742 1.0000000
+```
+
+With three groups or more, a global test is also given: the sum of the
+distances over all the pairs of groups, tested with a single permutation
+of the subjects between groups. It gives one p-value per covariate,
+without Bonferroni correction.
+
+``` r
+
+wp$global
+#>    run covariate n_groups  n     W_sum p_W_global shrink_min shrink_max
+#> 1 BASE        WT        4 60 0.9655577  0.4702649   1.465603   2.192139
+```
+
+## Shrinkage of the groups
+
+The method compares *estimated* ETA. When one group has less information
+per subject than the other (for instance sparse and rich sampling), its
+estimates are more shrunk towards 0: the two distributions differ even
+if the covariate has no effect. `tests` gives the eta-shrinkage of the
+two groups (`shrink_1`, `shrink_0`), and a warning is given when they
+differ by more than `max_shrink_diff` points (10 by default). In that
+case, a small p-value is not evidence of a covariate effect.
+
+``` r
+
+w$tests[, c("run", "covariate", "comparison", "p_W", "shrink_1", "shrink_0")]
+#>     run covariate comparison          p_W shrink_1 shrink_0
+#> 1  BASE        WT   Q4 vs Q1 0.5492253873 2.192139 1.465603
+#> 2  BASE      GENO     1 vs 0 0.0004997501 1.401625 1.962743
+#> 3 FINAL        WT   Q4 vs Q1 0.3948025987 4.382681 2.896270
+#> 4 FINAL      GENO     1 vs 0 0.8865567216 2.837200 3.870865
 ```
 
 ## Inputs

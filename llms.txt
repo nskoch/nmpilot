@@ -14,7 +14,7 @@ A short presentation with figures is available in
 in [French](https://nonlin-model.org/nmpilot/) on nonlin-model.org, a
 NONMEM help site in French.
 
-> **Status:** version 0.9.3, under active development. The interface may
+> **Status:** version 0.9.4, under active development. The interface may
 > still change. Bug reports and suggestions are welcome in the
 > [issues](https://github.com/nskoch/nmpilot/issues).
 

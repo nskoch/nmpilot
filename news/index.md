@@ -1,6 +1,23 @@
 # Changelog
 
-## nmpilot (development version)
+## nmpilot 0.9.4
+
+- [`nm_wasserstein()`](https://nskoch.github.io/nmpilot/reference/nm_wasserstein.md):
+  the eta-shrinkage of each group compared is given in `tests`
+  (`shrink_1`, `shrink_0`, from the conditional variances `ETC` of the
+  `.phi` file), with a warning when the two groups differ by more than
+  `max_shrink_diff` percentage points (new argument, 10 by default).
+  With unequal shrinkage (e.g. rich and sparse sampling), the
+  distributions of the estimated ETA differ without any covariate effect
+  and the test rejects too often.
+
+- [`nm_wasserstein()`](https://nskoch.github.io/nmpilot/reference/nm_wasserstein.md):
+  new global test for covariates with at least three groups (quartiles
+  with `continuous = "pairwise"`, categorical covariates with three
+  levels or more), in the new element `global`: sum of the Wasserstein
+  distances over all the pairs of groups, with one permutation test and
+  no Bonferroni correction. The columns already in `tests` keep their
+  values.
 
 - [`nm_sim_library()`](https://nskoch.github.io/nmpilot/reference/nm_sim_library.md)
   and
