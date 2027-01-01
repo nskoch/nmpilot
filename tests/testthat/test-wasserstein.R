@@ -339,6 +339,14 @@ test_that("nm_wasserstein(draws = TRUE): values, messages and plot", {
                               draws = TRUE)$tests$W, w$tests$W[1])
 })
 
+test_that("warning on the draws when the smaller group has the lower shrinkage", {
+  s <- draws_study(); g <- s$cov$GRP
+  s$cov$RICH <- ifelse(cumsum(g == 0) <= 10 & g == 0, 1, ifelse(g == 1, 0, NA))    # 10 rich, 30 sparse
+  s$cov$POOR <- ifelse(cumsum(g == 1) <= 10 & g == 1, 1, ifelse(g == 0, 0, NA))    # 10 sparse, 30 rich
+  expect_warning(nm_wasserstein(s$run, "RICH", data = s$cov, n_perm = 200, draws = TRUE), "smaller group")
+  expect_no_warning(nm_wasserstein(s$run, "POOR", data = s$cov, n_perm = 200, draws = TRUE))
+})
+
 test_that("nm_wasserstein(draws = TRUE) refuses what it cannot test", {
   s <- draws_study()
   expect_error(nm_wasserstein(s$run, c("GRP", "ALB"), data = s$cov, draws = TRUE), "ALB.*quadratic")

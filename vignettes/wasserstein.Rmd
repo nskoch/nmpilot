@@ -105,7 +105,9 @@ nm_wasserstein("C:/study/base_ets.reg", covariates = "STUDY", draws = TRUE)
 
 `W` is computed for each draw and averaged, and the subjects are permuted with
 all their draws. With sparse data, the test has little power: the draws cannot
-restore information that the data do not hold. For a continuous covariate, use
+restore information that the data do not hold. In simulations, the test kept its
+level with two to four groups, except when the smaller group had the richer
+sampling (up to 8 % of false positives for 5 %): a warning is then given. For a continuous covariate, use
 a quadratic or spline regression of the estimated ETA on the covariate.
 
 ## Inputs

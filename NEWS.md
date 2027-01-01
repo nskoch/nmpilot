@@ -7,7 +7,9 @@
   to an unequal eta-shrinkage between the groups (e.g. rich and sparse
   sampling): `W` is averaged over the draws, and the subjects are permuted
   with all their draws. The results with `draws = FALSE` (default) are
-  unchanged; the warning on unequal shrinkage now names this solution.
+  unchanged; the warning on unequal shrinkage now names this solution. With
+  `draws = TRUE`, a warning is given when the smaller group has the lower
+  shrinkage: the test is then slightly liberal (up to 8 % for 5 %).
 
 * `nm_eta_draws_ctl()`: new function, writes the control stream of the draws
   (two `METHOD=SAEM EONLY=1` steps after the estimation, `ETASAMPLES=1`,

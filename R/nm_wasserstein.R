@@ -503,7 +503,15 @@ nm_eta_draws_ctl <- function(run, output_dir = NULL, name = NULL, n_draws = 10L,
 #' In simulations without covariate effect (one compartment, oral dose, two
 #' groups, 50 or 150 subjects, 1000 data sets per situation, NONMEM 7.6), the
 #' false positive rate was 42 to 100 % with the estimated ETA and 0.4 to 2.9 %
-#' with the draws, for a level of 5 %. The draws cannot restore information
+#' with the draws, for a level of 5 %. In further simulations without NONMEM
+#' (same model, 60 or 150 subjects, 1000 data sets per situation), it was 0.7
+#' to 4.5 % with three or four groups (global test), and 0 to 3.8 % with two
+#' groups of unequal sizes (80/20 %), rich and sparse. It was above the level
+#' in one situation: 7.4 and 7.8 % when the smaller group (20 %) had the richer
+#' sampling and the other a moderate one. A warning is given when the smaller
+#' of two groups (less than a third of their subjects) has the lower shrinkage,
+#' by more than `max_shrink_diff` points: a p-value just below 0.05 is then
+#' weak evidence. The draws cannot restore information
 #' that the data do not hold: with very sparse sampling in one group, the test
 #' has little power.
 #'
@@ -723,6 +731,11 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
             "covariate effect: a small p-value is not evidence of an effect. ",
             "For a categorical covariate, the test can be done on draws of the ETA: ",
             "see nm_eta_draws_ctl() and `draws = TRUE`.", call. = FALSE)
+  small <- if (draws) .nm_w_small_rich(tests, max_shrink_diff) else character(0)
+  if (length(small))
+    warning("The smaller group has the lower eta-shrinkage: ", paste(small, collapse = "; "),
+            ". Even on the draws, the false positive rate can then be a little above ",
+            "the level (up to 8 % for 5 % in simulations).", call. = FALSE)
 
   structure(list(
     tests = tests, global = global, r2w = r2w, data = long,
@@ -735,6 +748,16 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
     class = "nm_wasserstein")
 }
 
+
+# Comparisons whose smaller group (less than a third of the subjects) has the
+# lower shrinkage, by more than `limit` points: the test on draws is then
+# slightly liberal.
+.nm_w_small_rich <- function(tests, limit) {
+  d <- ifelse(tests$n_1 < tests$n_0, tests$shrink_0 - tests$shrink_1, tests$shrink_1 - tests$shrink_0)
+  i <- which(d > limit & pmin(tests$n_1, tests$n_0) < (tests$n_1 + tests$n_0) / 3)
+  sprintf("%s, %s %s (%d and %d subjects)", tests$run[i], tests$covariate[i],
+          tests$comparison[i], tests$n_1[i], tests$n_0[i])
+}
 
 # Comparisons whose groups differ in shrinkage by more than `limit` points.
 .nm_w_uneven <- function(tests, global, limit) {
