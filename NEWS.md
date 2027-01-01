@@ -1,4 +1,4 @@
-# nmpilot (development version)
+# nmpilot 0.9.5
 
 * `nm_write_ctl()`: a small initial variance is no longer rounded to 0. The
   variances of `$OMEGA` and `$SIGMA` were written with 3 decimals, so that an
