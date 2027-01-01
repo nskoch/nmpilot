@@ -968,9 +968,9 @@ the following problems were found and fixed. NONMEM 7.5 was not checked
 ### Writing control streams
 
 Functions ported from the Shiny application “Générateur NONMEM .ctl”
-(<https://nicolas-simon.shinyapps.io/nonmem_ctl_publi/>). All return an
-`nm_ctl` object (control stream lines, printed as text) and can write a
-file.
+(<https://nicolas-simon-nonmem-ctl-publi.share.connect.posit.cloud/>).
+All return an `nm_ctl` object (control stream lines, printed as text)
+and can write a file.
 
 - New
   [`nm_write_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_write_ctl.md):
