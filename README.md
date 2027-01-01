@@ -210,7 +210,7 @@ nm_ctl_mu(nm_write_ctl())                               # MU referencing for SAE
 ```
 
 The same functions are available as a Shiny application:
-<https://nicolas-simon.shinyapps.io/nonmem_ctl_publi/>.
+<https://nicolas-simon-nonmem-ctl-publi.share.connect.posit.cloud/>.
 
 ## Suggesting a structural model
 
