@@ -239,3 +239,157 @@ test_that("on the example runs, the ETC-based shrinkage is close to the usual on
   expect_length(sh, 4L)
   expect_lt(abs(mean(sh) - w$r2w$shrinkage_pct), 5)
 })
+
+# ---- Test on draws of the ETA ------------------------------------------------
+
+# One run with the files of a FOCE estimation followed by the two SAEM steps of
+# nm_eta_draws_ctl(): PHI/PHC blocks in the .phi, several tables in the .ext.
+# No covariate effect; group 1 (and "C" for STUDY) is sparsely sampled, so that
+# its estimated ETA are shrunk.
+draws_study <- function(n = 60, n_draws = 10, seed = 21) {
+  set.seed(seed)
+  root <- tempfile("draws"); d <- file.path(root, "base_ets.reg")
+  dir.create(d, recursive = TRUE)
+  cov <- data.frame(ID = 100 + seq_len(n), GRP = rep(0:1, length.out = n),
+                    STUDY = rep(c("A", "C", "B", "C"), length.out = n),
+                    ALB = round(stats::rnorm(n, 40, 5), 2))
+  om <- 0.09; etc <- ifelse(cov$GRP == 1, 0.07, 0.001)
+  ebe <- stats::rnorm(n, 0, sqrt(om - etc))
+  x <- matrix(ebe + stats::rnorm(n * n_draws, 0, sqrt(rep(etc, n_draws))), n)
+  tab <- function(i, what) sprintf("TABLE NO. %5d: %s: Problem=1 Subproblem=0", i, what)
+  phi <- sprintf("%12d %12d %12.5E %12.5E %12.5E %12.5E %12.5E %12.5f", seq_len(n), cov$ID,
+                 ebe, 0, etc, 0, 0.01, 1)
+  saem <- sub(" 0.00000E", " 9.00000E", phi)
+  writeLines(c(tab(1, "First Order Conditional Estimation with Interaction"),
+               " SUBJECT_NO   ID   ETA(1)  ETA(2)  ETC(1,1)  ETC(2,1)  ETC(2,2)  OBJ", phi,
+               tab(2, "SAEM"), " SUBJECT_NO   ID   PHI(1)  PHI(2)  PHC(1,1)  PHC(2,1)  PHC(2,2)  SAEMOBJ", saem,
+               tab(3, "SAEM"), " SUBJECT_NO   ID   PHI(1)  PHI(2)  PHC(1,1)  PHC(2,1)  PHC(2,2)  SAEMOBJ", saem),
+             file.path(d, "base_ets.phi"))
+  writeLines(c(tab(3, "SAEM"), " SUBJECT_NO   ID           SAMPLE       ETA(1)       ETA(2)",
+               sprintf("%13d%13d%9d     %12.5E %12.5E", rep(seq_len(n), each = n_draws),
+                       rep(cov$ID, each = n_draws), rep(seq_len(n_draws), n), as.vector(t(x)), 0)),
+             file.path(d, "base_ets.ets"))
+  ext <- function(i) c(tab(i, "x"), " ITERATION THETA1 OMEGA(1,1) OMEGA(2,1) OMEGA(2,2) OBJ",
+                       ext_row(-1000000000, c(5, om, 0, 0.04, 100)))
+  writeLines(c(ext(1), ext(2), ext(3)), file.path(d, "base_ets.ext"))
+  writeLines(c("$INPUT ID TIME DV GRP ALB", "$DATA ../cov.csv IGNORE=@", "$THETA (0,5)",
+               "$OMEGA 0.09", " 0.04", "$PK", "  CL = THETA(1)*EXP(ETA(1))", "  V = 50*EXP(ETA(2))"),
+             file.path(d, "base_ets.ctl"))
+  list(run = d, cov = cov, ebe = ebe, x = signif(x, 6))
+}
+
+test_that("the statistic of the draws is the mean of W over the draws", {
+  s <- draws_study()
+  g <- s$cov$GRP
+  w <- nmpilot:::.nm_w_draws(s$x, g, n_perm = 199, seed = 5)
+  ref <- mean(apply(s$x, 2, function(v) w1_quantile(v[g == 1], v[g == 0])))
+  expect_equal(w$W, ref, tolerance = 1e-10)
+  # permutation p-value recomputed with the plain W1 function
+  set.seed(5)
+  m <- vapply(1:199, function(i) sample(as.integer(factor(g))), integer(length(g)))
+  perm <- apply(m, 2, function(l) mean(apply(s$x, 2, function(v)
+    nmpilot:::.nm_w1(v[l == 1], v[l == 2]))))
+  expect_equal(w$p, (sum(perm >= ref - 1e-12) + 1) / 200)
+  # three groups: sum over the pairs; one draw: same statistic as the global test
+  st <- s$cov$STUDY
+  w3 <- nmpilot:::.nm_w_draws(s$x, st, n_perm = 50, seed = 1)
+  p <- utils::combn(c("A", "B", "C"), 2)
+  expect_equal(w3$W, mean(apply(s$x, 2, function(v)
+    sum(apply(p, 2, function(q) w1_quantile(v[st == q[1]], v[st == q[2]]))))), tolerance = 1e-10)
+  expect_equal(w3$n_groups, 3L)
+  one <- nmpilot:::.nm_w_draws(s$x[, 1, drop = FALSE], st, 2000, seed = 2)
+  glo <- nmpilot:::.nm_w_global(s$x[, 1], st, 2000, seed = 2)
+  expect_equal(one$W, glo$W, tolerance = 1e-10)
+  expect_lt(abs(one$p - glo$p), 0.05)        # the permutations are not the same
+  # tied values, unused subjects, a group that is too small
+  expect_equal(nmpilot:::.nm_w_draws(matrix(0, 10, 3), rep(1:2, 5), 20, 1)$p, 1)
+  g2 <- g; g2[1:10] <- NA
+  expect_equal(nmpilot:::.nm_w_draws(s$x, g2, 20, 1)$n, 50L)
+  expect_true(is.na(nmpilot:::.nm_w_draws(s$x, c(1, rep(0, 59)), 20, 1)$p))
+})
+
+test_that("without the draws, unequal shrinkage gives a warning naming the solution", {
+  s <- draws_study()
+  expect_warning(w <- nm_wasserstein(s$run, "GRP", data = s$cov, n_perm = 500), "nm_eta_draws_ctl")
+  expect_false(w$settings$draws)
+  g <- s$cov$GRP                             # estimated ETA, first table of the .phi
+  expect_equal(w$tests$W, w1_quantile(s$ebe[g == 1], s$ebe[g == 0]), tolerance = 1e-4)
+})
+
+test_that("nm_wasserstein(draws = TRUE): values, messages and plot", {
+  s <- draws_study()
+  expect_silent(w <- nm_wasserstein(s$run, c("GRP", "STUDY"), data = s$cov, n_perm = 500, draws = TRUE))
+  g <- s$cov$GRP
+  expect_equal(w$tests$W[1], mean(apply(s$x, 2, function(v) w1_quantile(v[g == 1], v[g == 0]))),
+               tolerance = 1e-5)
+  expect_gt(w$tests$p_W[1], 0.05)
+  expect_equal(w$global$n_groups, 3L)
+  expect_true(is.finite(w$global$p_W_global))
+  # estimated ETA (first table of the .phi) for the t-test, the shrinkage and R2W
+  expect_equal(w$r2w$W_to_zero, mean(abs(s$ebe)), tolerance = 1e-4)
+  expect_equal(w$tests$p_t[1], stats::t.test(s$ebe[g == 1], s$ebe[g == 0])$p.value, tolerance = 1e-3)
+  expect_gt(w$tests$shrink_1[1], 40)
+  expect_equal(nrow(w$data[w$data$covariate == "GRP", ]), 600)
+  expect_equal(w$settings$n_draws, 10L)
+  expect_output(print(w), "10 draws")
+  expect_false(any(grepl("Caution", utils::capture.output(print(w)))))
+  expect_s3_class(ggplot2::ggplot_build(plot(w))$plot, "ggplot")
+  # order of the covariate data and of the .ets does not matter
+  expect_equal(nm_wasserstein(s$run, "GRP", data = s$cov[rev(seq_len(60)), ], n_perm = 500,
+                              draws = TRUE)$tests$W, w$tests$W[1])
+})
+
+test_that("nm_wasserstein(draws = TRUE) refuses what it cannot test", {
+  s <- draws_study()
+  expect_error(nm_wasserstein(s$run, c("GRP", "ALB"), data = s$cov, draws = TRUE), "ALB.*quadratic")
+  expect_error(nm_wasserstein(s$run, "GRP", data = s$cov, draws = NA), "TRUE or FALSE")
+  f <- file.path(s$run, "base_ets.ets"); x <- readLines(f)
+  writeLines(x[-length(x)], f)
+  expect_error(nm_wasserstein(s$run, "GRP", data = s$cov, draws = TRUE), "Incomplete draws")
+  writeLines(sub("SAMPLE", "OTHER", x), f)
+  expect_error(nm_wasserstein(s$run, "GRP", data = s$cov, draws = TRUE), "SAMPLE")
+  unlink(f)
+  expect_error(nm_wasserstein(s$run, "GRP", data = s$cov, draws = TRUE), "nm_eta_draws_ctl")
+})
+
+test_that("the draws keep the level of the test when the shrinkage differs", {
+  skip_on_cran()
+  p <- vapply(1:60, function(i) {
+    s <- draws_study(seed = 1000 + i); g <- s$cov$GRP
+    c(nmpilot:::.nm_w_perm(s$ebe[g == 1], s$ebe[g == 0], 199, seed = i)$p,
+      nmpilot:::.nm_w_draws(s$x, g, 199, seed = i)$p)
+  }, numeric(2))
+  expect_gt(mean(p[1, ] < 0.05), 0.5)
+  expect_lt(mean(p[2, ] < 0.05), 0.15)
+})
+
+test_that("nm_eta_draws_ctl adds the two SAEM steps", {
+  ex <- system.file("extdata", "example", package = "nmpilot")
+  out <- tempfile("o"); dir.create(out)
+  p <- nm_eta_draws_ctl(file.path(ex, "run1.reg"), output_dir = out)
+  expect_equal(basename(p), "run1_ets.ctl")
+  a <- readLines(file.path(ex, "run1.reg", "run1.ctl")); b <- readLines(p)
+  est <- grep("^\\$EST", b, value = TRUE)
+  expect_length(est, sum(grepl("^\\$EST", a)) + 2L)
+  expect_match(est[length(est) - 1L], "METHOD=SAEM INTERACTION NBURN=200 NITER=0 EONLY=1 ISAMPLE=2 MASSRESET=1")
+  expect_match(est[length(est)], "NBURN=0 NITER=0 EONLY=1 ISAMPLE=10 MASSRESET=0 ETASAMPLES=1$")
+  expect_false(any(grepl("^\\$(TAB|COV)", b)))
+  # nothing else changes
+  keep <- nmpilot:::.nm_strip_record(nmpilot:::.nm_strip_record(a, "TAB"), "COV")
+  expect_equal(setdiff(b, keep), setdiff(b, a))
+  expect_true(all(keep %in% b))
+  # a path to the .ctl, a prefix, other settings
+  f <- file.path(out, "m1.ctl"); file.copy(file.path(ex, "run1.reg", "run1.ctl"), f)
+  q <- nm_eta_draws_ctl(f, name = "d1", n_draws = 20, n_burn = 500, seed = 7)
+  expect_equal(normalizePath(q), normalizePath(file.path(out, "d1.ctl")))
+  expect_true(any(grepl("NBURN=500.*SEED=7", readLines(q))) && any(grepl("ISAMPLE=20 ", readLines(q))))
+  expect_equal(readLines(nm_eta_draws_ctl(file.path(out, "m1"))), b)
+  expect_error(nm_eta_draws_ctl(f, name = "m1"), "replace the original")
+  expect_error(nm_eta_draws_ctl(f, n_draws = 1), "2 or more")
+  expect_error(nm_eta_draws_ctl(file.path(out, "none")), "No control stream")
+  x <- readLines(f)
+  bad <- function(l) { writeLines(l, file.path(out, "bad.ctl")); nm_eta_draws_ctl(file.path(out, "bad.ctl")) }
+  expect_error(bad(c(x, "$EST METHOD=IMP NITER=5")), "FOCE or Laplace only")
+  expect_error(bad(c(x, "$MIX", "NSPOP=2")), "MIX")
+  expect_error(bad(x[!grepl("^\\$EST", x)]), "No \\$ESTIMATION")
+})
