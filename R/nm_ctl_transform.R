@@ -4,7 +4,7 @@
 # inter-occasion variability, M3 method for BQL data) and static check.
 #
 # Ported from the Shiny application "Générateur NONMEM .ctl"
-# (https://nicolas-simon.shinyapps.io/nonmem_ctl_publi/). Helpers are kept
+# (https://nicolas-simon-nonmem-ctl-publi.share.connect.posit.cloud/). Helpers are kept
 # self-contained (.nm_ctl_*); merging them with the parsers of
 # nm_identify_parameters() / nm_convert_ctl() is left to the interface
 # harmonisation pass.

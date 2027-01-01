@@ -3,7 +3,7 @@
 # Write a NONMEM control stream for a standard population PK model.
 #
 # Ported from the Shiny application "Générateur NONMEM .ctl"
-# (https://nicolas-simon.shinyapps.io/nonmem_ctl_publi/). The model-building
+# (https://nicolas-simon-nonmem-ctl-publi.share.connect.posit.cloud/). The model-building
 # helpers below are the application's helpers, renamed to the nmpilot
 # conventions (.nm_ctl_*), with English comments in the generated code.
 # Transformations of an existing control stream (MU referencing, IOV, M3) and

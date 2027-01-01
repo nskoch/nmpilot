@@ -732,7 +732,7 @@ output of this version was available).
 ## Writing control streams
 
 Functions ported from the Shiny application "Générateur NONMEM .ctl"
-(<https://nicolas-simon.shinyapps.io/nonmem_ctl_publi/>). All return an
+(<https://nicolas-simon-nonmem-ctl-publi.share.connect.posit.cloud/>). All return an
 `nm_ctl` object (control stream lines, printed as text) and can write a file.
 
 * New `nm_write_ctl()`: writes a control stream for a 1- to 3-compartment PK
