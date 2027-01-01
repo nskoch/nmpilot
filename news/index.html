@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nmpilot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.4.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,7 +39,7 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="nmpilot-development-version">nmpilot (development version)<a class="anchor" aria-label="anchor" href="#nmpilot-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.9.5" id="nmpilot-095">nmpilot 0.9.5<a class="anchor" aria-label="anchor" href="#nmpilot-095"></a></h2>
 <ul><li><p><code><a href="../reference/nm_write_ctl.html">nm_write_ctl()</a></code>: a small initial variance is no longer rounded to 0. The variances of <code>$OMEGA</code> and <code>$SIGMA</code> were written with 3 decimals, so that an additive variance of 0.000377, for example, gave <code>$SIGMA 0</code>, which NM-TRAN refuses without <code>FIX</code>. They now keep 3 significant digits when 3 decimals would change them by more than 5 %; the other values are written as before.</p></li>
 <li><p><code><a href="../reference/nm_vpc_ctl.html">nm_vpc_ctl()</a></code>: the line <code>NSIM = 1</code> is no longer required in <code>$PK</code>. When it is absent, it is added to the two VPC control streams (at the end of <code>$PK</code>, or of <code>$PRED</code>); the control stream of the run is not modified. Before, the VPC runs were launched after a warning and failed.</p></li>
 </ul></div>

@@ -1,6 +1,6 @@
 # Changelog
 
-## nmpilot (development version)
+## nmpilot 0.9.5
 
 - [`nm_write_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_write_ctl.md):
   a small initial variance is no longer rounded to 0. The variances of
