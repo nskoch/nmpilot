@@ -15,7 +15,8 @@ nm_wasserstein(
   seed = 2025L,
   max_levels = 5L,
   continuous = c("extremes", "pairwise"),
-  max_shrink_diff = 10
+  max_shrink_diff = 10,
+  draws = FALSE
 )
 
 \method{print}{nm_wasserstein}(x, ...)
@@ -59,6 +60,11 @@ comparisons of the same covariate within a run.}
 compared groups, in percentage points (default 10); above it, a warning
 is given. See the section on unequal shrinkage. \code{Inf} turns it off.}
 
+\item{draws}{If \code{TRUE}, \code{W} is tested on the random draws of the ETA that
+NONMEM wrote in the \code{.ets} file of each run, instead of the estimated ETA
+(default \code{FALSE}). Categorical covariates only. See the section on the
+correction by draws and \code{\link[=nm_eta_draws_ctl]{nm_eta_draws_ctl()}}.}
+
 \item{x}{An \code{nm_wasserstein} object.}
 
 \item{...}{Ignored.}
@@ -79,13 +85,15 @@ three levels or more), otherwise \code{NULL}: \code{run}, \code{covariate},
 \code{n_groups}, \code{n}, \code{W_sum} (sum of \code{W} over all the pairs of groups),
 \code{p_W_global} (a single permutation test of this sum, which needs no
 Bonferroni correction), and the lowest and highest eta-shrinkage of
-the groups, \code{shrink_min} and \code{shrink_max}.}
+the groups, \code{shrink_min} and \code{shrink_max}. With \code{draws = TRUE}, \code{W},
+\code{p_W}, \code{W_sum} and \code{p_W_global} come from the draws; the t-test,
+the shrinkage and \code{r2w} always come from the estimated ETA.}
 \item{\code{r2w}}{one row per run: \code{run}, \code{eta}, \code{n}, \code{W_to_zero}, \code{R2W}
 (\code{1 - W_to_zero / W_to_zero[ref]}), \code{omega} and \code{shrinkage_pct}
 (eta-shrinkage \code{1 - sd(EBE)/sqrt(omega)}, when the \code{.ext} is found).
 A large difference in shrinkage between runs can make the ETA
 distribution narrower without any real gain.}
-\item{\code{data}}{the EBE merged with the comparison groups (long format),
+\item{\code{data}}{the EBE (or the draws) merged with the comparison groups (long format),
 used by \code{\link[=plot.nm_wasserstein]{plot.nm_wasserstein()}}.}
 \item{\code{settings}}{the arguments used.}
 }
@@ -120,6 +128,45 @@ exceeded by chance. A warning calls for caution; it does not correct the
 p-value.
 }
 
+\section{Correction by draws (\code{draws = TRUE})}{
+
+For groups of subjects (sex, study, centre...) whose sampling differs, the
+test can be done on random draws of the ETA from the conditional
+distribution of each subject, instead of the estimated ETA. A subject with
+little information gets dispersed draws, so that the groups have comparable
+distributions when the covariate has no effect (Lavielle and Ribba, 2016).
+NONMEM makes the draws: write the control stream with
+\code{\link[=nm_eta_draws_ctl]{nm_eta_draws_ctl()}}, run it with \code{\link[=nm_run]{nm_run()}}, and give that run to
+\code{nm_wasserstein()}. \code{W} is then the mean of the distances of the draws, and
+the subjects are permuted with all their draws.
+
+In simulations without covariate effect (one compartment, oral dose, two
+groups, 50 or 150 subjects, 1000 data sets per situation, NONMEM 7.6), the
+false positive rate was 42 to 100 \% with the estimated ETA and 0.4 to 2.9 \%
+with the draws, for a level of 5 \%. With three groups of 50 subjects (rich,
+medium and sparse sampling, 500 data sets, NONMEM 7.6), it was 99.8 \% and
+2.4 \% (global test). In further simulations without NONMEM, it was 0.7 to
+4.5 \% with three or four groups, and 0 to 3.8 \% with two groups of unequal
+sizes (80/20 \%), rich and sparse.
+
+The test on draws is not valid at the 5 \% level when the smaller group has
+the richer sampling: with 30 subjects with rich sampling and 120 with medium
+sampling (1000 data sets, NONMEM 7.6), the false positive rate was 9.2 \%
+(95 \% confidence interval 7.6 to 11.2 \%). A warning is given when the
+smaller of two groups (less than a third of their subjects) has the lower
+shrinkage, by more than \code{max_shrink_diff} points. In that case, require
+p < 0.01: 3.7 \% of the data sets without effect were below this limit.
+
+The draws cannot restore information
+that the data do not hold: with very sparse sampling in one group, the test
+has little power.
+
+The correction is limited to categorical covariates. For a continuous
+covariate, a quadratic or spline regression of the estimated ETA on the
+covariate kept its level with unequal sampling in the same simulations, with
+a power at least close to that of the corrected test.
+}
+
 \examples{
 \dontrun{
 w <- nm_wasserstein(
@@ -136,6 +183,11 @@ plot(w, type = "r2w")  # Wasserstein-based R2
 wp <- nm_wasserstein(c(BASE = "base.reg", FINAL = "final.reg"),
                      covariates = "CLCR", eta = "CL", continuous = "pairwise")
 wp$tests
+
+# Two studies with different sampling: test on draws made by NONMEM
+ctl <- nm_eta_draws_ctl("C:/study/base.reg")      # writes base_ets.ctl
+nm_run(basename(ctl), nmfe_path = "C:/nm760/run/nmfe76.bat", analysis_dir = "C:/study")
+nm_wasserstein("C:/study/base_ets.reg", covariates = "STUDY", draws = TRUE)
 }
 }
 \references{
@@ -143,7 +195,11 @@ Simon N, Hulot JS, von Fabeck K. Distribution-based covariate
 assessment using Wasserstein distance in population pharmacokinetic
 models. \emph{Front Pharmacol.} 2026;17:1804989.
 \doi{10.3389/fphar.2026.1804989}
+
+Lavielle M, Ribba B. Enhanced method for diagnosing pharmacometric models:
+random sampling from conditional distributions. \emph{Pharm Res.}
+2016;33:2979-2988. \doi{10.1007/s11095-016-2020-3}
 }
 \seealso{
-\code{\link[=nm_identify_parameters]{nm_identify_parameters()}}, \code{\link[=nm_compare]{nm_compare()}}
+\code{\link[=nm_eta_draws_ctl]{nm_eta_draws_ctl()}}, \code{\link[=nm_identify_parameters]{nm_identify_parameters()}}, \code{\link[=nm_compare]{nm_compare()}}
 }

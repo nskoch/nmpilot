@@ -64,6 +64,7 @@ reference:
   - nm_derivatives_ctl
   - nm_optimize_base
   - nm_wasserstein
+  - nm_eta_draws_ctl
   - plot.nm_wasserstein
 - title: "8. Model validation"
   contents:

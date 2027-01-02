@@ -89,6 +89,28 @@ evidence of a covariate effect.
 w$tests[, c("run", "covariate", "comparison", "p_W", "shrink_1", "shrink_0")]
 ```
 
+### Comparing groups with unequal shrinkage
+
+For groups of subjects (sex, study, centre...), the test can be done on random
+draws of the ETA from the conditional distribution of each subject, which
+NONMEM makes at the final estimates. Subjects with little information get
+dispersed draws, and the groups are comparable again when the covariate has no
+effect (Lavielle and Ribba, 2016).
+
+```{r draws, eval = FALSE}
+ctl <- nm_eta_draws_ctl("C:/study/base.reg")       # writes C:/study/base_ets.ctl
+nm_run("base_ets.ctl", nmfe_path = "C:/nm760/run/nmfe76.bat", analysis_dir = "C:/study")
+nm_wasserstein("C:/study/base_ets.reg", covariates = "STUDY", draws = TRUE)
+```
+
+`W` is computed for each draw and averaged, and the subjects are permuted with
+all their draws. With sparse data, the test has little power: the draws cannot
+restore information that the data do not hold. In simulations, the test kept its
+level with two to four groups, except when the smaller group had the richer
+sampling (about 9 % of false positives for 5 %, checked with NONMEM): a warning
+is then given, and p < 0.01 should be required. For a continuous covariate, use
+a quadratic or spline regression of the estimated ETA on the covariate.
+
 ## Inputs
 
 `runs` takes run directories of any name (`run1.reg`, `run1.nm7`, `run1/`) or

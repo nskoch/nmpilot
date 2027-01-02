@@ -103,6 +103,53 @@
   list(W = obs, p = (above + 1) / (n_perm + 1), n_groups = length(size), n = n)
 }
 
+# Test on random draws of the ETA from the conditional distribution of each
+# subject. `x`: matrix subjects x draws; `g`: group of each subject (NA: not
+# used). The statistic is the mean over the draws of W (two groups) or of the
+# sum of W over all the pairs of groups; the subjects are permuted with all
+# their draws. Averaging the draws of each subject first would bring the
+# shrinkage back: W is averaged, not the draws.
+#   p = (number of permuted statistics >= observed one + 1) / (n_perm + 1)
+.nm_w_draws <- function(x, g, n_perm = 10000L, seed = NULL) {
+  ok <- !is.na(g)
+  x <- x[ok, , drop = FALSE]; g <- as.integer(factor(g[ok]))
+  n <- nrow(x); size <- tabulate(g)
+  if (length(size) < 2L || any(size < 2L))
+    return(list(W = NA_real_, p = NA_real_, n_groups = length(size), n = n))
+  if (!is.null(seed)) {
+    old <- if (exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv()) else NULL
+    on.exit(if (is.null(old)) rm(".Random.seed", envir = globalenv())
+            else assign(".Random.seed", old, envir = globalenv()), add = TRUE)
+    set.seed(seed)
+  }
+  pairs <- utils::combn(length(size), 2)
+  ord <- apply(x, 2, order)                  # one sort per draw, for all the permutations
+  step <- vapply(seq_len(ncol(x)), function(d) diff(x[ord[, d], d]), numeric(n - 1L))
+  # One column of `m` per set of labels, in the order of the subjects.
+  stat <- function(m) {
+    w <- 0
+    for (d in seq_len(ncol(x))) {
+      md <- m[ord[, d], , drop = FALSE]
+      ecdf <- lapply(seq_along(size), function(k)
+        matrix(cumsum(md == k), n)[-n, , drop = FALSE])
+      for (k in seq_along(size))             # cumsum over the columns: restart at each one
+        ecdf[[k]] <- (ecdf[[k]] - rep((seq_len(ncol(m)) - 1) * size[k], each = n - 1L)) / size[k]
+      for (j in seq_len(ncol(pairs)))
+        w <- w + colSums(abs(ecdf[[pairs[1, j]]] - ecdf[[pairs[2, j]]]) * step[, d])
+    }
+    w / ncol(x)
+  }
+  obs <- stat(matrix(g, n))
+  above <- 0; done <- 0L
+  while (done < n_perm) {                    # by blocks, to limit the memory used
+    b <- min(1000L, n_perm - done)
+    m <- vapply(seq_len(b), function(i) sample(g), integer(n))
+    above <- above + sum(stat(m) >= obs - 1e-12)
+    done <- done + b
+  }
+  list(W = obs, p = (above + 1) / (n_perm + 1), n_groups = length(size), n = n)
+}
+
 # Eta-shrinkage (%) of a group of subjects, from the conditional variances of
 # the .phi file (ETC): 100 * (1 - sqrt(1 - mean(ETC) / OMEGA)). Same scale as
 # 1 - sd(EBE)/sqrt(OMEGA), but it measures the information of the data only: a
@@ -140,19 +187,50 @@
     g <- list.files(d, pattern = paste0("(?i)\\.", ext, "$"), full.names = TRUE)
     if (length(g) == 1L) g else NA_character_
   }
-  list(dir = d, stem = stem, phi = phi, ext = pick("ext"), ctl = pick("ctl"))
+  list(dir = d, stem = stem, phi = phi, ext = pick("ext"), ctl = pick("ctl"),
+       ets = pick("ets"))
 }
 
 # Read a NONMEM .phi file; with several TABLE blocks, the last one is kept.
-.nm_w_read_phi <- function(file) {
+# `eta_table = TRUE`: the last block with ETA columns. The blocks of the SAEM
+# steps that draw the ETA hold PHI columns (conditional means) instead.
+.nm_w_read_phi <- function(file, eta_table = FALSE) {
   lines <- .nm_read_lines(file)
   starts <- grep("^TABLE NO\\.", lines)
+  if (eta_table && length(starts) > 1L) {
+    last <- rev(which(grepl("ETA(1)", lines[starts + 1L], fixed = TRUE)))[1]
+    if (!is.na(last) && last < length(starts)) {
+      lines <- lines[seq_len(starts[last + 1L] - 1L)]
+      starts <- starts[seq_len(last)]
+    }
+  }
   if (length(starts)) lines <- lines[(max(starts) + 1L):length(lines)]
   lines <- lines[nzchar(trimws(lines))]
   df <- utils::read.table(text = lines, header = TRUE, check.names = FALSE,
                           stringsAsFactors = FALSE)
   if (!"ID" %in% names(df)) stop("No ID column in .phi file: ", file, call. = FALSE)
   df
+}
+
+# Draws of ETA(k) from a NONMEM .ets file (ETASAMPLES=1): matrix with one row
+# per subject (row names: ID) and one column per draw. The last TABLE block is
+# used.
+.nm_w_read_ets <- function(file, k) {
+  lines <- .nm_read_lines(file)
+  starts <- grep("^TABLE NO\\.", lines)
+  if (length(starts)) lines <- lines[(max(starts) + 1L):length(lines)]
+  lines <- lines[nzchar(trimws(lines))]
+  df <- tryCatch(utils::read.table(text = lines, header = TRUE, check.names = FALSE),
+                 error = function(e) NULL)
+  col <- sprintf("ETA(%d)", k)
+  if (is.null(df) || !all(c("ID", "SAMPLE", col) %in% names(df)))
+    stop("Columns ID, SAMPLE and ", col, " not found in ", file, call. = FALSE)
+  ids <- unique(df$ID); draw <- sort(unique(df$SAMPLE))
+  x <- matrix(NA_real_, length(ids), length(draw), dimnames = list(ids, NULL))
+  x[cbind(match(df$ID, ids), match(df$SAMPLE, draw))] <- as.numeric(df[[col]])
+  if (nrow(df) != length(x) || any(!is.finite(x)))
+    stop("Incomplete draws (not the same number for every subject) in ", file, call. = FALSE)
+  x
 }
 
 # Diagonal OMEGA(k,k) from the final row of a .ext file (NA if unavailable).
@@ -243,6 +321,110 @@
 }
 
 
+# ---- Control stream of the draws ------------------------------------------------
+
+#' Control stream that makes NONMEM draw the ETA of each subject
+#'
+#' Writes a copy of a control stream with two more estimation steps, which
+#' draw ETA values from the conditional distribution of each subject at the
+#' final estimates of the run. The draws (`.ets` file) are the input of
+#' [nm_wasserstein()] with `draws = TRUE`, which compares groups of subjects
+#' whose sampling differs.
+#'
+#' The two records added after the last `$ESTIMATION` are
+#' \preformatted{$ESTIMATION METHOD=SAEM INTERACTION NBURN=200 NITER=0 EONLY=1 ISAMPLE=2 MASSRESET=1 ...
+#' $ESTIMATION METHOD=SAEM INTERACTION NBURN=0 NITER=0 EONLY=1 ISAMPLE=10 MASSRESET=0 ETASAMPLES=1}
+#' With `EONLY=1` the population parameters keep the values of the first
+#' estimation. The first record lets the chains settle; the second one writes
+#' the draws. `$COVARIANCE` and `$TABLE` are removed: the new run only serves
+#' for the draws, and the original run is not modified.
+#'
+#' The model is estimated again by the new run, from the same initial
+#' estimates; check that its objective function is that of the original run.
+#'
+#' @param run Run directory (e.g. `"run1.reg"`), path prefix (`"dir/run1"`) or
+#'   control stream (`"dir/run1.ctl"`).
+#' @param output_dir Directory of the new control stream. Default: the analysis
+#'   directory (parent of a `.reg`/`.nm7` run directory, otherwise the directory
+#'   of the control stream), so that the `$DATA` path stays valid.
+#' @param name Name of the new run. Default `"<run>_ets"`.
+#' @param n_draws Number of draws per subject (default 10, the number used in
+#'   the simulations quoted in [nm_wasserstein()]).
+#' @param n_burn Number of burn-in iterations of the first added step
+#'   (default 200).
+#' @param seed Seed of the draws in NONMEM (default 2025).
+#' @return Invisibly, the path of the control stream written.
+#' @details `ETASAMPLES` needs NONMEM 7.4 or later; the function was checked
+#'   with NONMEM 7.6, `METHOD=1 INTERACTION` and a closed-form model. The base
+#'   model must be estimated by FO, FOCE or Laplace. Mixture models (`$MIX`) are
+#'   not supported.
+#' @examples
+#' ex <- system.file("extdata", "example", package = "nmpilot")
+#' p <- nm_eta_draws_ctl(file.path(ex, "run1.reg"), output_dir = tempdir())
+#' grep("EST", readLines(p), value = TRUE)
+#' @seealso [nm_wasserstein()], [nm_run()]
+#' @export
+nm_eta_draws_ctl <- function(run, output_dir = NULL, name = NULL, n_draws = 10L,
+                             n_burn = 200L, seed = 2025L) {
+  int <- function(x, nm, min) {
+    if (!is.numeric(x) || length(x) != 1L || is.na(x) || x != round(x) || x < min)
+      stop("`", nm, "` must be an integer, ", min, " or more.", call. = FALSE)
+    as.integer(x)
+  }
+  n_draws <- int(n_draws, "n_draws", 2L); n_burn <- int(n_burn, "n_burn", 1L)
+  seed <- int(seed, "seed", 1L)
+  if (!is.character(run) || length(run) != 1L || is.na(run))
+    stop("`run` must be one run directory, path prefix or control stream.", call. = FALSE)
+  if (dir.exists(run)) {
+    f <- .nm_w_run_files(run)
+    ctl <- f$ctl; stem <- f$stem
+  } else {
+    ctl <- c(run, paste0(run, c(".ctl", ".mod")))
+    ctl <- ctl[file.exists(ctl)][1]
+    stem <- tools::file_path_sans_ext(basename(ctl))
+  }
+  if (is.na(ctl)) stop("No control stream found for run: ", run, call. = FALSE)
+  lines <- .nm_read_lines(ctl)
+  code <- .nm_ctl_strip_comments(lines)
+  if (any(grepl("^\\s*\\$MIX", code, ignore.case = TRUE)))
+    stop("Mixture models ($MIX) are not supported.", call. = FALSE)
+  if (sum(grepl("^\\s*\\$PROB", code, ignore.case = TRUE)) > 1L)
+    stop("Control streams with several $PROBLEM are not supported.", call. = FALSE)
+  if (!any(grepl("^\\s*\\$EST", code, ignore.case = TRUE)))
+    stop("No $ESTIMATION record in ", ctl, call. = FALSE)
+  est <- .nm_ob_est_options(lines)
+  if (est$other)
+    stop("The base model must be estimated by FO, FOCE or Laplace only (no SAEM, IMP, ITS or BAYES step).",
+         call. = FALSE)
+
+  for (r in c("COV", "TAB")) lines <- .nm_strip_record(lines, r)
+  rec <- grep("^\\s*\\$[A-Za-z]", lines)
+  last <- max(grep("^\\s*\\$EST", lines, ignore.case = TRUE))
+  end <- rec[rec > last][1]
+  end <- if (is.na(end)) length(lines) else end - 1L
+  while (end > last && !nzchar(trimws(lines[end]))) end <- end - 1L
+  step <- paste(c("$ESTIMATION METHOD=SAEM", if (est$inter) "INTERACTION",
+                  if (grepl("LAPLACIAN", est$text)) "NOLAPLACIAN"), collapse = " ")
+  lines <- append(lines, c(
+    "; ---- nmpilot: draws of the ETA at the final estimates (.ets file) ----",
+    sprintf("%s NBURN=%d NITER=0 EONLY=1 ISAMPLE=2 MASSRESET=1 CTYPE=0 PRINT=100 SEED=%d",
+            step, n_burn, seed),
+    sprintf("%s NBURN=0 NITER=0 EONLY=1 ISAMPLE=%d MASSRESET=0 ETASAMPLES=1", step, n_draws)),
+    after = end)
+
+  if (is.null(name)) name <- paste0(stem, "_ets")
+  if (is.null(output_dir)) {
+    d <- dirname(ctl)
+    output_dir <- if (grepl("\\.(reg|nm7)$", d, ignore.case = TRUE)) dirname(d) else d
+  }
+  path <- file.path(output_dir, paste0(name, ".ctl"))
+  if (file.exists(path) && normalizePath(path) == normalizePath(ctl))
+    stop("The new control stream would replace the original one: change `name`.", call. = FALSE)
+  writeLines(lines, path)
+  invisible(path)
+}
+
+
 # ---- Main function --------------------------------------------------------------
 
 #' Distribution-based covariate assessment with the Wasserstein distance
@@ -285,6 +467,10 @@
 #' @param max_shrink_diff Largest difference of eta-shrinkage between two
 #'   compared groups, in percentage points (default 10); above it, a warning
 #'   is given. See the section on unequal shrinkage. `Inf` turns it off.
+#' @param draws If `TRUE`, `W` is tested on the random draws of the ETA that
+#'   NONMEM wrote in the `.ets` file of each run, instead of the estimated ETA
+#'   (default `FALSE`). Categorical covariates only. See the section on the
+#'   correction by draws and [nm_eta_draws_ctl()].
 #'
 #' @section Unequal shrinkage between groups:
 #' The test compares the distributions of the *estimated* ETA. Shrinkage
@@ -303,6 +489,43 @@
 #' exceeded by chance. A warning calls for caution; it does not correct the
 #' p-value.
 #'
+#' @section Correction by draws (`draws = TRUE`):
+#' For groups of subjects (sex, study, centre...) whose sampling differs, the
+#' test can be done on random draws of the ETA from the conditional
+#' distribution of each subject, instead of the estimated ETA. A subject with
+#' little information gets dispersed draws, so that the groups have comparable
+#' distributions when the covariate has no effect (Lavielle and Ribba, 2016).
+#' NONMEM makes the draws: write the control stream with
+#' [nm_eta_draws_ctl()], run it with [nm_run()], and give that run to
+#' `nm_wasserstein()`. `W` is then the mean of the distances of the draws, and
+#' the subjects are permuted with all their draws.
+#'
+#' In simulations without covariate effect (one compartment, oral dose, two
+#' groups, 50 or 150 subjects, 1000 data sets per situation, NONMEM 7.6), the
+#' false positive rate was 42 to 100 % with the estimated ETA and 0.4 to 2.9 %
+#' with the draws, for a level of 5 %. With three groups of 50 subjects (rich,
+#' medium and sparse sampling, 500 data sets, NONMEM 7.6), it was 99.8 % and
+#' 2.4 % (global test). In further simulations without NONMEM, it was 0.7 to
+#' 4.5 % with three or four groups, and 0 to 3.8 % with two groups of unequal
+#' sizes (80/20 %), rich and sparse.
+#'
+#' The test on draws is not valid at the 5 % level when the smaller group has
+#' the richer sampling: with 30 subjects with rich sampling and 120 with medium
+#' sampling (1000 data sets, NONMEM 7.6), the false positive rate was 9.2 %
+#' (95 % confidence interval 7.6 to 11.2 %). A warning is given when the
+#' smaller of two groups (less than a third of their subjects) has the lower
+#' shrinkage, by more than `max_shrink_diff` points. In that case, require
+#' p < 0.01: 3.7 % of the data sets without effect were below this limit.
+#'
+#' The draws cannot restore information
+#' that the data do not hold: with very sparse sampling in one group, the test
+#' has little power.
+#'
+#' The correction is limited to categorical covariates. For a continuous
+#' covariate, a quadratic or spline regression of the estimated ETA on the
+#' covariate kept its level with unequal sampling in the same simulations, with
+#' a power at least close to that of the corrected test.
+#'
 #' @return An object of class `nm_wasserstein`, a list with:
 #'   \describe{
 #'     \item{`tests`}{one row per run x covariate comparison: `run`,
@@ -318,13 +541,15 @@
 #'       `n_groups`, `n`, `W_sum` (sum of `W` over all the pairs of groups),
 #'       `p_W_global` (a single permutation test of this sum, which needs no
 #'       Bonferroni correction), and the lowest and highest eta-shrinkage of
-#'       the groups, `shrink_min` and `shrink_max`.}
+#'       the groups, `shrink_min` and `shrink_max`. With `draws = TRUE`, `W`,
+#'       `p_W`, `W_sum` and `p_W_global` come from the draws; the t-test,
+#'       the shrinkage and `r2w` always come from the estimated ETA.}
 #'     \item{`r2w`}{one row per run: `run`, `eta`, `n`, `W_to_zero`, `R2W`
 #'       (`1 - W_to_zero / W_to_zero[ref]`), `omega` and `shrinkage_pct`
 #'       (eta-shrinkage `1 - sd(EBE)/sqrt(omega)`, when the `.ext` is found).
 #'       A large difference in shrinkage between runs can make the ETA
 #'       distribution narrower without any real gain.}
-#'     \item{`data`}{the EBE merged with the comparison groups (long format),
+#'     \item{`data`}{the EBE (or the draws) merged with the comparison groups (long format),
 #'       used by [plot.nm_wasserstein()].}
 #'     \item{`settings`}{the arguments used.}
 #'   }
@@ -333,6 +558,10 @@
 #'   assessment using Wasserstein distance in population pharmacokinetic
 #'   models. *Front Pharmacol.* 2026;17:1804989.
 #'   \doi{10.3389/fphar.2026.1804989}
+#'
+#'   Lavielle M, Ribba B. Enhanced method for diagnosing pharmacometric models:
+#'   random sampling from conditional distributions. *Pharm Res.*
+#'   2016;33:2979-2988. \doi{10.1007/s11095-016-2020-3}
 #'
 #' @examples
 #' \dontrun{
@@ -350,14 +579,21 @@
 #' wp <- nm_wasserstein(c(BASE = "base.reg", FINAL = "final.reg"),
 #'                      covariates = "CLCR", eta = "CL", continuous = "pairwise")
 #' wp$tests
+#'
+#' # Two studies with different sampling: test on draws made by NONMEM
+#' ctl <- nm_eta_draws_ctl("C:/study/base.reg")      # writes base_ets.ctl
+#' nm_run(basename(ctl), nmfe_path = "C:/nm760/run/nmfe76.bat", analysis_dir = "C:/study")
+#' nm_wasserstein("C:/study/base_ets.reg", covariates = "STUDY", draws = TRUE)
 #' }
-#' @seealso [nm_identify_parameters()], [nm_compare()]
+#' @seealso [nm_eta_draws_ctl()], [nm_identify_parameters()], [nm_compare()]
 #' @export
 nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
                            n_perm = 10000L, seed = 2025L, max_levels = 5L,
                            continuous = c("extremes", "pairwise"),
-                           max_shrink_diff = 10) {
+                           max_shrink_diff = 10, draws = FALSE) {
   continuous <- match.arg(continuous)
+  if (!is.logical(draws) || length(draws) != 1L || is.na(draws))
+    stop("`draws` must be TRUE or FALSE.", call. = FALSE)
   if (!is.numeric(max_shrink_diff) || length(max_shrink_diff) != 1L ||
       is.na(max_shrink_diff) || max_shrink_diff < 0)
     stop("`max_shrink_diff` must be a single number, 0 or more.", call. = FALSE)
@@ -381,11 +617,25 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
                    recursive = FALSE)
   if (!length(groups)) stop("No covariate defines two groups of subjects.", call. = FALSE)
 
+  if (draws) {
+    cont <- unique(vapply(Filter(function(g) g$type == "continuous", groups), `[[`, "", "covariate"))
+    if (length(cont))
+      stop("`draws = TRUE` is for categorical covariates only. For ", paste(cont, collapse = ", "),
+           ", use a quadratic or spline regression of the ETA on the covariate. ",
+           "See ?nm_wasserstein.", call. = FALSE)
+    no_ets <- is.na(vapply(files, `[[`, "", "ets"))
+    if (any(no_ets))
+      stop("No .ets file (draws of the ETA) for run(s): ", paste(labels[no_ets], collapse = ", "),
+           ". Write the control stream with nm_eta_draws_ctl() and run it first.", call. = FALSE)
+  }
+
   ebe <- vector("list", length(runs)); r2 <- vector("list", length(runs))
+  drawn <- vector("list", length(runs))
   for (i in seq_along(runs)) {
     f <- files[[i]]
     k <- .nm_w_eta_index(eta, f$ctl)
-    phi <- .nm_w_read_phi(f$phi)
+    # Run written by nm_eta_draws_ctl(): the estimated ETA are in an earlier table.
+    phi <- .nm_w_read_phi(f$phi, eta_table = !is.na(f$ets))
     col <- grep(sprintf("^ETA\\(%d\\)$", k), names(phi), value = TRUE)
     if (!length(col)) stop("ETA(", k, ") not found in ", f$phi, call. = FALSE)
     e <- data.frame(run = labels[i], ID = as.numeric(phi$ID),
@@ -393,6 +643,7 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
     etc <- sprintf("ETC(%d,%d)", k, k)
     e$ETC <- if (etc %in% names(phi)) as.numeric(phi[[etc]]) else NA_real_
     ebe[[i]] <- e
+    if (draws) drawn[[i]] <- .nm_w_read_ets(f$ets, k)
     om <- .nm_w_omega(f$ext, k)
     r2[[i]] <- data.frame(run = labels[i], eta = sprintf("ETA(%d)", k),
                           n = sum(is.finite(e$ETA)),
@@ -414,7 +665,12 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
     e <- ebe[[i]]
     x1 <- e$ETA[e$ID %in% gr$group_1]
     x0 <- e$ETA[e$ID %in% gr$group_0]
-    ws <- .nm_w_perm(x1, x0, n_perm = n_perm, seed = seed + (i - 1L) * length(groups) + g)
+    sd_g <- seed + (i - 1L) * length(groups) + g
+    if (draws) {
+      id <- as.numeric(rownames(drawn[[i]]))
+      ws <- .nm_w_draws(drawn[[i]], ifelse(id %in% gr$group_1, 1L, ifelse(id %in% gr$group_0, 2L, NA)),
+                        n_perm = n_perm, seed = sd_g)
+    } else ws <- .nm_w_perm(x1, x0, n_perm = n_perm, seed = sd_g)
     tt <- tryCatch(stats::t.test(x1, x0), error = function(err) NULL)
     k <- k + 1L
     tests[[k]] <- data.frame(
@@ -426,6 +682,10 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
       shrink_1 = .nm_w_group_shrinkage(e$ETC[e$ID %in% gr$group_1], r2w$omega[i]),
       shrink_0 = .nm_w_group_shrinkage(e$ETC[e$ID %in% gr$group_0], r2w$omega[i]),
       stringsAsFactors = FALSE)
+    if (draws) {                             # ECDF plot: all the draws of each group
+      x1 <- as.vector(drawn[[i]][id %in% gr$group_1, ])
+      x0 <- as.vector(drawn[[i]][id %in% gr$group_0, ])
+    }
     long[[k]] <- rbind(
       data.frame(run = labels[i], covariate = gr$covariate, comparison = gr$comparison,
                  group = gr$label_1, ETA = x1, stringsAsFactors = FALSE),
@@ -453,7 +713,10 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
     lab <- rep(NA_integer_, nrow(e))
     for (j in seq_along(ids)) lab[e$ID %in% ids[[j]]] <- j
     k <- k + 1L                              # seeds after those of the tests above
-    wg <- .nm_w_global(e$ETA, lab, n_perm = n_perm, seed = seed + k)
+    wg <- if (draws) {
+      id <- as.numeric(rownames(drawn[[i]]))
+      .nm_w_draws(drawn[[i]], lab[match(id, e$ID)], n_perm = n_perm, seed = seed + k)
+    } else .nm_w_global(e$ETA, lab, n_perm = n_perm, seed = seed + k)
     sh <- vapply(seq_along(ids), function(j)
       .nm_w_group_shrinkage(e$ETC[lab %in% j], r2w$omega[i]), numeric(1))
     global[[length(global) + 1L]] <- data.frame(
@@ -465,23 +728,42 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
   }
   global <- if (length(global)) do.call(rbind, global) else NULL
 
-  uneven <- .nm_w_uneven(tests, global, max_shrink_diff)
+  # The draws correct the test for unequal shrinkage: no warning with them.
+  uneven <- if (draws) character(0) else .nm_w_uneven(tests, global, max_shrink_diff)
   if (length(uneven))
     warning("Unequal eta-shrinkage between the groups compared (more than ",
             max_shrink_diff, " points): ", paste(uneven, collapse = "; "),
             ". The estimated ETA can then differ between groups without any ",
             "covariate effect: a small p-value is not evidence of an effect. ",
-            "See the section on unequal shrinkage in ?nm_wasserstein.", call. = FALSE)
+            "For a categorical covariate, the test can be done on draws of the ETA: ",
+            "see nm_eta_draws_ctl() and `draws = TRUE`.", call. = FALSE)
+  small <- if (draws) .nm_w_small_rich(tests, max_shrink_diff) else character(0)
+  if (length(small))
+    warning("The smaller group has the lower eta-shrinkage: ", paste(small, collapse = "; "),
+            ". Even on the draws, the false positive rate is then above the level ",
+            "(about 9 % for 5 % in simulations with NONMEM): require p < 0.01.", call. = FALSE)
 
   structure(list(
     tests = tests, global = global, r2w = r2w, data = long,
     settings = list(runs = stats::setNames(unname(unlist(runs)), labels),
                     covariates = covariates, eta = eta, ref = labels[ref_i],
                     n_perm = n_perm, seed = seed, max_levels = max_levels,
-                    continuous = continuous, max_shrink_diff = max_shrink_diff)),
+                    continuous = continuous, max_shrink_diff = max_shrink_diff,
+                    draws = draws,
+                    n_draws = if (draws) min(vapply(drawn, ncol, 1L)) else NA_integer_)),
     class = "nm_wasserstein")
 }
 
+
+# Comparisons whose smaller group (less than a third of the subjects) has the
+# lower shrinkage, by more than `limit` points: the test on draws is then
+# liberal (about 9 % for 5 %).
+.nm_w_small_rich <- function(tests, limit) {
+  d <- ifelse(tests$n_1 < tests$n_0, tests$shrink_0 - tests$shrink_1, tests$shrink_1 - tests$shrink_0)
+  i <- which(d > limit & pmin(tests$n_1, tests$n_0) < (tests$n_1 + tests$n_0) / 3)
+  sprintf("%s, %s %s (%d and %d subjects)", tests$run[i], tests$covariate[i],
+          tests$comparison[i], tests$n_1[i], tests$n_0[i])
+}
 
 # Comparisons whose groups differ in shrinkage by more than `limit` points.
 .nm_w_uneven <- function(tests, global, limit) {
@@ -512,7 +794,11 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
 print.nm_wasserstein <- function(x, ...) {
   cat("Wasserstein covariate assessment (", x$settings$n_perm, " permutations)\n", sep = "")
   cat("ETA: ", paste(unique(x$r2w$eta), collapse = ", "), " | reference run: ",
-      x$settings$ref, "\n\n", sep = "")
+      x$settings$ref, "\n", sep = "")
+  draws <- isTRUE(x$settings$draws)
+  if (draws) cat("W and p_W: mean over ", x$settings$n_draws, " draws of the ETA per subject (.ets file); ",
+                 "t-test, shrinkage and R2W: estimated ETA\n", sep = "")
+  cat("\n")
   t <- x$tests
   t$W <- signif(t$W, 3); t$t_stat <- round(t$t_stat, 2)
   adj <- any(t$p_W_adj != t$p_W, na.rm = TRUE)
@@ -532,7 +818,7 @@ print.nm_wasserstein <- function(x, ...) {
     g$shrink_min <- round(g$shrink_min, 1); g$shrink_max <- round(g$shrink_max, 1)
     print(g, row.names = FALSE)
   }
-  uneven <- .nm_w_uneven(x$tests, x$global, x$settings$max_shrink_diff)
+  uneven <- if (draws) character(0) else .nm_w_uneven(x$tests, x$global, x$settings$max_shrink_diff)
   if (length(uneven))
     cat("\nCaution, unequal eta-shrinkage between groups (more than ",
         x$settings$max_shrink_diff, " points):\n", paste0("  ", uneven, "\n"),
