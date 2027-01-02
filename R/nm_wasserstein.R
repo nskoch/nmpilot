@@ -471,6 +471,11 @@ nm_eta_draws_ctl <- function(run, output_dir = NULL, name = NULL, n_draws = 10L,
 #'   NONMEM wrote in the `.ets` file of each run, instead of the estimated ETA
 #'   (default `FALSE`). Categorical covariates only. See the section on the
 #'   correction by draws and [nm_eta_draws_ctl()].
+#' @param sims `TRUE`, or the directories of the runs of
+#'   [nm_wasserstein_sim_ctl()]: `W` is compared with its values in data sets
+#'   simulated by the base model, instead of permutations (default `NULL`: no).
+#'   With `TRUE`, the runs `<run>_wsim*` beside each run are used. Categorical
+#'   covariates only. See the section on the test by simulation.
 #'
 #' @section Unequal shrinkage between groups:
 #' The test compares the distributions of the *estimated* ETA. Shrinkage
@@ -526,6 +531,31 @@ nm_eta_draws_ctl <- function(run, output_dir = NULL, name = NULL, n_draws = 10L,
 #' covariate kept its level with unequal sampling in the same simulations, with
 #' a power at least close to that of the corrected test.
 #'
+#' @section Test by simulation (`sims`):
+#' Part of the false positives comes from the estimation method: FOCE-I is
+#' slightly biased with few samples per subject, and groups with different
+#' sampling then differ without any covariate effect. The test by simulation
+#' compares the study with data sets simulated by the base model, with the same
+#' subjects and sampling times, and estimated in the same way: the shrinkage
+#' and the bias are the same on both sides. Write the control streams with
+#' [nm_wasserstein_sim_ctl()], run them with [nm_run()], then call
+#' `nm_wasserstein()` on the base run with `sims = TRUE`.
+#'
+#' `W` is computed on the standardized ETA, `ETA / sqrt(OMEGA - ETC)`, whose
+#' expected standard deviation is 1 for every subject; it is thus in standard
+#' deviations and cannot be compared with the `W` of the other tests. Without
+#' covariate effect (one compartment, 150 subjects, 600 to 1000 data sets per
+#' situation, without NONMEM), the false positive rate was 3.8 to 6.8 % for a
+#' level of 5 %, with two to four groups, and 5.0 % when the smaller group had
+#' the richer sampling. Compared with the test on draws, the power was higher
+#' for a doubled standard deviation (40 and 26 %) and for an effect in a
+#' sparsely sampled group (50 and 19 %), but lower for a 30 % higher clearance
+#' in a small group with rich sampling (37 %, and 74 % for the test on draws at
+#' p < 0.01).
+#'
+#' The test assumes that the base model is right apart from the covariate: check
+#' it first (goodness of fit, VPC).
+#'
 #' @return An object of class `nm_wasserstein`, a list with:
 #'   \describe{
 #'     \item{`tests`}{one row per run x covariate comparison: `run`,
@@ -543,13 +573,18 @@ nm_eta_draws_ctl <- function(run, output_dir = NULL, name = NULL, n_draws = 10L,
 #'       Bonferroni correction), and the lowest and highest eta-shrinkage of
 #'       the groups, `shrink_min` and `shrink_max`. With `draws = TRUE`, `W`,
 #'       `p_W`, `W_sum` and `p_W_global` come from the draws; the t-test,
-#'       the shrinkage and `r2w` always come from the estimated ETA.}
+#'       the shrinkage and `r2w` always come from the estimated ETA. With
+#'       `sims`, `W` and `W_sum` come from the standardized ETA and the
+#'       p-values from the simulated data sets.}
+#'     \item{`sims`}{with `sims`, the `W` of each simulated data set: `run`,
+#'       `covariate`, `comparison` (`"global"` for `W_sum`), `data_set`, `W`;
+#'       otherwise `NULL`.}
 #'     \item{`r2w`}{one row per run: `run`, `eta`, `n`, `W_to_zero`, `R2W`
 #'       (`1 - W_to_zero / W_to_zero[ref]`), `omega` and `shrinkage_pct`
 #'       (eta-shrinkage `1 - sd(EBE)/sqrt(omega)`, when the `.ext` is found).
 #'       A large difference in shrinkage between runs can make the ETA
 #'       distribution narrower without any real gain.}
-#'     \item{`data`}{the EBE (or the draws) merged with the comparison groups (long format),
+#'     \item{`data`}{the EBE (or the draws, or the standardized ETA) merged with the comparison groups (long format),
 #'       used by [plot.nm_wasserstein()].}
 #'     \item{`settings`}{the arguments used.}
 #'   }
@@ -584,14 +619,25 @@ nm_eta_draws_ctl <- function(run, output_dir = NULL, name = NULL, n_draws = 10L,
 #' ctl <- nm_eta_draws_ctl("C:/study/base.reg")      # writes base_ets.ctl
 #' nm_run(basename(ctl), nmfe_path = "C:/nm760/run/nmfe76.bat", analysis_dir = "C:/study")
 #' nm_wasserstein("C:/study/base_ets.reg", covariates = "STUDY", draws = TRUE)
+#'
+#' # The same comparison, tested by simulation of the base model (99 data sets)
+#' ctl <- nm_wasserstein_sim_ctl("C:/study/base.reg", n_sim = 99, n_files = 6)
+#' nm_run(basename(ctl), nmfe_path = "C:/nm760/run/nmfe76.bat",
+#'        analysis_dir = "C:/study", n_cores = 6)
+#' nm_wasserstein("C:/study/base.reg", covariates = "STUDY", sims = TRUE)
 #' }
-#' @seealso [nm_eta_draws_ctl()], [nm_identify_parameters()], [nm_compare()]
+#' @seealso [nm_eta_draws_ctl()], [nm_wasserstein_sim_ctl()],
+#'   [nm_identify_parameters()], [nm_compare()]
 #' @export
 nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
                            n_perm = 10000L, seed = 2025L, max_levels = 5L,
                            continuous = c("extremes", "pairwise"),
-                           max_shrink_diff = 10, draws = FALSE) {
+                           max_shrink_diff = 10, draws = FALSE, sims = NULL) {
   continuous <- match.arg(continuous)
+  simul <- !is.null(sims) && !identical(sims, FALSE)
+  if (simul && !isTRUE(sims) && (!is.character(sims) || !length(sims) || anyNA(sims)))
+    stop("`sims` must be TRUE or the directories of the simulation runs.", call. = FALSE)
+  if (simul && isTRUE(draws)) stop("Use `draws` or `sims`, not both.", call. = FALSE)
   if (!is.logical(draws) || length(draws) != 1L || is.na(draws))
     stop("`draws` must be TRUE or FALSE.", call. = FALSE)
   if (!is.numeric(max_shrink_diff) || length(max_shrink_diff) != 1L ||
@@ -617,12 +663,25 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
                    recursive = FALSE)
   if (!length(groups)) stop("No covariate defines two groups of subjects.", call. = FALSE)
 
-  if (draws) {
+  if (draws || simul) {
     cont <- unique(vapply(Filter(function(g) g$type == "continuous", groups), `[[`, "", "covariate"))
     if (length(cont))
-      stop("`draws = TRUE` is for categorical covariates only. For ", paste(cont, collapse = ", "),
+      stop(if (draws) "`draws = TRUE`" else "`sims`", " is for categorical covariates only. For ",
+           paste(cont, collapse = ", "),
            ", use a quadratic or spline regression of the ETA on the covariate. ",
            "See ?nm_wasserstein.", call. = FALSE)
+  }
+  if (simul) {
+    if (!isTRUE(sims) && length(runs) > 1L)
+      stop("With several runs, use `sims = TRUE`: the simulation runs are found beside each run.",
+           call. = FALSE)
+    sim_dirs <- if (isTRUE(sims)) lapply(files, .nm_ws_find) else list(sims)
+    none <- lengths(sim_dirs) == 0L
+    if (any(none))
+      stop("No simulation run (<run>_wsim*) beside run(s): ", paste(labels[none], collapse = ", "),
+           ". Write the control streams with nm_wasserstein_sim_ctl() and run them first.", call. = FALSE)
+  }
+  if (draws) {
     no_ets <- is.na(vapply(files, `[[`, "", "ets"))
     if (any(no_ets))
       stop("No .ets file (draws of the ETA) for run(s): ", paste(labels[no_ets], collapse = ", "),
@@ -630,7 +689,7 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
   }
 
   ebe <- vector("list", length(runs)); r2 <- vector("list", length(runs))
-  drawn <- vector("list", length(runs))
+  drawn <- vector("list", length(runs)); simd <- vector("list", length(runs))
   for (i in seq_along(runs)) {
     f <- files[[i]]
     k <- .nm_w_eta_index(eta, f$ctl)
@@ -651,6 +710,21 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
                           shrinkage_pct = if (is.finite(om) && om > 0)
                             100 * (1 - stats::sd(e$ETA, na.rm = TRUE) / sqrt(om)) else NA_real_,
                           stringsAsFactors = FALSE)
+    if (simul) {
+      if (!is.finite(om) || om <= 0 || anyNA(e$ETC))
+        stop("The test by simulation needs OMEGA (.ext file) and the ETC columns of the .phi file: ",
+             labels[i], call. = FALSE)
+      simd[[i]] <- .nm_ws_read(sim_dirs[[i]], k)
+      n_ok <- length(simd[[i]]$sets)
+      if (n_ok < 19L && n_ok + simd[[i]]$failed >= 19L || !n_ok)
+        stop("Only ", n_ok, " simulated data set(s) could be read for run ", labels[i], ".", call. = FALSE)
+      if (simd[[i]]$failed > 0.05 * (n_ok + simd[[i]]$failed))
+        warning(simd[[i]]$failed, " simulated data sets out of ", n_ok + simd[[i]]$failed,
+                " have no usable estimation (run ", labels[i], ").", call. = FALSE)
+      if (any(vapply(simd[[i]]$sets, function(d) !setequal(d$ID, e$ID), logical(1))))
+        stop("The subjects of the simulated data sets are not those of run ", labels[i], ".", call. = FALSE)
+      ebe[[i]]$z <- .nm_ws_standardize(e$ETA, e$ETC, om)
+    }
   }
   r2w <- do.call(rbind, r2)
   ref_i <- if (is.numeric(ref)) as.integer(ref) else match(ref, labels)
@@ -659,7 +733,7 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
   r2w$R2W <- 1 - r2w$W_to_zero / r2w$W_to_zero[ref_i]
   r2w <- r2w[, c("run", "eta", "n", "W_to_zero", "R2W", "omega", "shrinkage_pct")]
 
-  tests <- list(); long <- list(); k <- 0L
+  tests <- list(); long <- list(); k <- 0L; sim_w <- list()
   for (i in seq_along(runs)) for (g in seq_along(groups)) {
     gr <- groups[[g]]
     e <- ebe[[i]]
@@ -670,6 +744,11 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
       id <- as.numeric(rownames(drawn[[i]]))
       ws <- .nm_w_draws(drawn[[i]], ifelse(id %in% gr$group_1, 1L, ifelse(id %in% gr$group_0, 2L, NA)),
                         n_perm = n_perm, seed = sd_g)
+    } else if (simul) {
+      ws <- .nm_ws_test(e, simd[[i]]$sets, list(gr$group_1, gr$group_0))
+      sim_w[[length(sim_w) + 1L]] <- data.frame(
+        run = labels[i], covariate = gr$covariate, comparison = gr$comparison,
+        data_set = seq_along(ws$sim), W = ws$sim, stringsAsFactors = FALSE)
     } else ws <- .nm_w_perm(x1, x0, n_perm = n_perm, seed = sd_g)
     tt <- tryCatch(stats::t.test(x1, x0), error = function(err) NULL)
     k <- k + 1L
@@ -685,6 +764,8 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
     if (draws) {                             # ECDF plot: all the draws of each group
       x1 <- as.vector(drawn[[i]][id %in% gr$group_1, ])
       x0 <- as.vector(drawn[[i]][id %in% gr$group_0, ])
+    } else if (simul) {                      # ECDF plot: standardized ETA
+      x1 <- e$z[e$ID %in% gr$group_1]; x0 <- e$z[e$ID %in% gr$group_0]
     }
     long[[k]] <- rbind(
       data.frame(run = labels[i], covariate = gr$covariate, comparison = gr$comparison,
@@ -716,6 +797,12 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
     wg <- if (draws) {
       id <- as.numeric(rownames(drawn[[i]]))
       .nm_w_draws(drawn[[i]], lab[match(id, e$ID)], n_perm = n_perm, seed = seed + k)
+    } else if (simul) {
+      ws <- .nm_ws_test(e, simd[[i]]$sets, ids)
+      sim_w[[length(sim_w) + 1L]] <- data.frame(
+        run = labels[i], covariate = cv, comparison = "global",
+        data_set = seq_along(ws$sim), W = ws$sim, stringsAsFactors = FALSE)
+      ws
     } else .nm_w_global(e$ETA, lab, n_perm = n_perm, seed = seed + k)
     sh <- vapply(seq_along(ids), function(j)
       .nm_w_group_shrinkage(e$ETC[lab %in% j], r2w$omega[i]), numeric(1))
@@ -728,29 +815,33 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
   }
   global <- if (length(global)) do.call(rbind, global) else NULL
 
-  # The draws correct the test for unequal shrinkage: no warning with them.
-  uneven <- if (draws) character(0) else .nm_w_uneven(tests, global, max_shrink_diff)
+  # The draws and the simulation correct the test for unequal shrinkage: no warning with them.
+  uneven <- if (draws || simul) character(0) else .nm_w_uneven(tests, global, max_shrink_diff)
   if (length(uneven))
     warning("Unequal eta-shrinkage between the groups compared (more than ",
             max_shrink_diff, " points): ", paste(uneven, collapse = "; "),
             ". The estimated ETA can then differ between groups without any ",
             "covariate effect: a small p-value is not evidence of an effect. ",
             "For a categorical covariate, the test can be done on draws of the ETA: ",
-            "see nm_eta_draws_ctl() and `draws = TRUE`.", call. = FALSE)
+            "see nm_eta_draws_ctl() and `draws = TRUE`, or nm_wasserstein_sim_ctl() and `sims`.",
+            call. = FALSE)
   small <- if (draws) .nm_w_small_rich(tests, max_shrink_diff) else character(0)
   if (length(small))
     warning("The smaller group has the lower eta-shrinkage: ", paste(small, collapse = "; "),
             ". Even on the draws, the false positive rate is then above the level ",
-            "(about 9 % for 5 % in simulations with NONMEM): require p < 0.01.", call. = FALSE)
+            "(about 9 % for 5 % in simulations with NONMEM): require p < 0.01, or use the ",
+            "test by simulation, nm_wasserstein_sim_ctl() and `sims`.", call. = FALSE)
 
   structure(list(
     tests = tests, global = global, r2w = r2w, data = long,
+    sims = if (simul) do.call(rbind, sim_w) else NULL,
     settings = list(runs = stats::setNames(unname(unlist(runs)), labels),
                     covariates = covariates, eta = eta, ref = labels[ref_i],
                     n_perm = n_perm, seed = seed, max_levels = max_levels,
                     continuous = continuous, max_shrink_diff = max_shrink_diff,
                     draws = draws,
-                    n_draws = if (draws) min(vapply(drawn, ncol, 1L)) else NA_integer_)),
+                    n_draws = if (draws) min(vapply(drawn, ncol, 1L)) else NA_integer_,
+                    n_sim = if (simul) min(vapply(simd, function(d) length(d$sets), 1L)) else NA_integer_)),
     class = "nm_wasserstein")
 }
 
@@ -792,12 +883,16 @@ nm_wasserstein <- function(runs, covariates, eta = "CL", data = NULL, ref = 1,
 #' @rdname nm_wasserstein
 #' @export
 print.nm_wasserstein <- function(x, ...) {
-  cat("Wasserstein covariate assessment (", x$settings$n_perm, " permutations)\n", sep = "")
+  simul <- isTRUE(is.finite(x$settings$n_sim))
+  cat("Wasserstein covariate assessment (", if (simul) paste(x$settings$n_sim, "simulated data sets") else
+    paste(x$settings$n_perm, "permutations"), ")\n", sep = "")
   cat("ETA: ", paste(unique(x$r2w$eta), collapse = ", "), " | reference run: ",
       x$settings$ref, "\n", sep = "")
   draws <- isTRUE(x$settings$draws)
   if (draws) cat("W and p_W: mean over ", x$settings$n_draws, " draws of the ETA per subject (.ets file); ",
                  "t-test, shrinkage and R2W: estimated ETA\n", sep = "")
+  if (simul) cat("W: standardized ETA (in standard deviations), compared with data sets simulated by the base ",
+                 "model; t-test, shrinkage and R2W: estimated ETA\n", sep = "")
   cat("\n")
   t <- x$tests
   t$W <- signif(t$W, 3); t$t_stat <- round(t$t_stat, 2)
@@ -812,13 +907,14 @@ print.nm_wasserstein <- function(x, ...) {
   if (adj) cat("p_W_adj, p_t_adj: Bonferroni over the comparisons of each covariate.\n")
   if (shrink) cat("shrink_1, shrink_0: eta-shrinkage (%) of the two groups compared.\n")
   if (!is.null(x$global)) {
-    cat("\nGlobal test (sum of W over all the pairs of groups, one permutation test):\n")
+    cat("\nGlobal test (sum of W over all the pairs of groups, one ",
+        if (simul) "test by simulation" else "permutation test", "):\n", sep = "")
     g <- x$global
     g$W_sum <- signif(g$W_sum, 3); g$p_W_global <- .nm_w_fmt_p(g$p_W_global)
     g$shrink_min <- round(g$shrink_min, 1); g$shrink_max <- round(g$shrink_max, 1)
     print(g, row.names = FALSE)
   }
-  uneven <- if (draws) character(0) else .nm_w_uneven(x$tests, x$global, x$settings$max_shrink_diff)
+  uneven <- if (draws || simul) character(0) else .nm_w_uneven(x$tests, x$global, x$settings$max_shrink_diff)
   if (length(uneven))
     cat("\nCaution, unequal eta-shrinkage between groups (more than ",
         x$settings$max_shrink_diff, " points):\n", paste0("  ", uneven, "\n"),
@@ -880,7 +976,8 @@ plot.nm_wasserstein <- function(x, type = c("ecdf", "r2w"), covariate = NULL, ..
                         inherit.aes = FALSE, hjust = 1.02, vjust = -0.1, size = 2.8,
                         fill = "white") +
     ggplot2::facet_grid(panel ~ run) +
-    ggplot2::labs(x = paste0("Individual deviation (", unique(x$r2w$eta)[1], ")"),
+    ggplot2::labs(x = paste0(if (isTRUE(is.finite(x$settings$n_sim))) "Standardized individual deviation (" else
+                               "Individual deviation (", unique(x$r2w$eta)[1], ")"),
                   y = "Empirical cumulative distribution", colour = "Group") +
     ggplot2::theme_bw(base_size = 11) +
     ggplot2::theme(legend.position = "bottom")

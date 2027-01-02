@@ -12,6 +12,17 @@
   shrinkage: the false positive rate is then about 9 % for
   a level of 5 %, and p < 0.01 should be required.
 
+* `nm_wasserstein()`: new argument `sims`, test by simulation of the base model
+  for groups of subjects (categorical covariate). `W`, computed on the
+  standardized ETA, is compared with its values in data sets simulated by the
+  base model with the same sampling and estimated again. This also corrects
+  the false positives due to the bias of the estimation method, which the test
+  on draws does not correct. The other results are unchanged.
+
+* `nm_wasserstein_sim_ctl()`: new function, writes the control streams of this
+  test (`$SIMULATION` with `SUBPROBLEMS`, then the estimation of the run),
+  to be run with `nm_run()`.
+
 * `nm_eta_draws_ctl()`: new function, writes the control stream of the draws
   (two `METHOD=SAEM EONLY=1` steps after the estimation, `ETASAMPLES=1`,
   NONMEM 7.4 or later), to be run with `nm_run()`.
