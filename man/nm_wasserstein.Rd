@@ -143,15 +143,21 @@ the subjects are permuted with all their draws.
 In simulations without covariate effect (one compartment, oral dose, two
 groups, 50 or 150 subjects, 1000 data sets per situation, NONMEM 7.6), the
 false positive rate was 42 to 100 \% with the estimated ETA and 0.4 to 2.9 \%
-with the draws, for a level of 5 \%. In further simulations without NONMEM
-(same model, 60 or 150 subjects, 1000 data sets per situation), it was 0.7
-to 4.5 \% with three or four groups (global test), and 0 to 3.8 \% with two
-groups of unequal sizes (80/20 \%), rich and sparse. It was above the level
-in one situation: 7.4 and 7.8 \% when the smaller group (20 \%) had the richer
-sampling and the other a moderate one. A warning is given when the smaller
-of two groups (less than a third of their subjects) has the lower shrinkage,
-by more than \code{max_shrink_diff} points: a p-value just below 0.05 is then
-weak evidence. The draws cannot restore information
+with the draws, for a level of 5 \%. With three groups of 50 subjects (rich,
+medium and sparse sampling, 500 data sets, NONMEM 7.6), it was 99.8 \% and
+2.4 \% (global test). In further simulations without NONMEM, it was 0.7 to
+4.5 \% with three or four groups, and 0 to 3.8 \% with two groups of unequal
+sizes (80/20 \%), rich and sparse.
+
+The test on draws is not valid at the 5 \% level when the smaller group has
+the richer sampling: with 30 subjects with rich sampling and 120 with medium
+sampling (1000 data sets, NONMEM 7.6), the false positive rate was 9.2 \%
+(95 \% confidence interval 7.6 to 11.2 \%). A warning is given when the
+smaller of two groups (less than a third of their subjects) has the lower
+shrinkage, by more than \code{max_shrink_diff} points. In that case, require
+p < 0.01: 3.7 \% of the data sets without effect were below this limit.
+
+The draws cannot restore information
 that the data do not hold: with very sparse sampling in one group, the test
 has little power.
 

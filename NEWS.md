@@ -9,7 +9,8 @@
   with all their draws. The results with `draws = FALSE` (default) are
   unchanged; the warning on unequal shrinkage now names this solution. With
   `draws = TRUE`, a warning is given when the smaller group has the lower
-  shrinkage: the test is then slightly liberal (up to 8 % for 5 %).
+  shrinkage: the false positive rate is then about 9 % for
+  a level of 5 %, and p < 0.01 should be required.
 
 * `nm_eta_draws_ctl()`: new function, writes the control stream of the draws
   (two `METHOD=SAEM EONLY=1` steps after the estimation, `ETASAMPLES=1`,
