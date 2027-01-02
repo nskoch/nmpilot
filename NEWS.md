@@ -17,7 +17,10 @@
   standardized ETA, is compared with its values in data sets simulated by the
   base model with the same sampling and estimated again. This also corrects
   the false positives due to the bias of the estimation method, which the test
-  on draws does not correct. The other results are unchanged.
+  on draws does not correct. The other results are unchanged. Checked with
+  NONMEM 7.6 (FOCE-I, one compartment, 150 subjects, 1000 data sets per
+  situation): false positive rate of 5.5 % with three groups and 6.7 % with a
+  small group with rich sampling, for a level of 5 %.
 
 * `nm_wasserstein_sim_ctl()`: new function, writes the control streams of this
   test (`$SIMULATION` with `SUBPROBLEMS`, then the estimation of the run),

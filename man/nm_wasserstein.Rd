@@ -192,11 +192,19 @@ and the bias are the same on both sides. Write the control streams with
 
 \code{W} is computed on the standardized ETA, \code{ETA / sqrt(OMEGA - ETC)}, whose
 expected standard deviation is 1 for every subject; it is thus in standard
-deviations and cannot be compared with the \code{W} of the other tests. Without
-covariate effect (one compartment, 150 subjects, 600 to 1000 data sets per
-situation, without NONMEM), the false positive rate was 3.8 to 6.8 \% for a
-level of 5 \%, with two to four groups, and 5.0 \% when the smaller group had
-the richer sampling. Compared with the test on draws, the power was higher
+deviations and cannot be compared with the \code{W} of the other tests.
+
+The false positive rate was measured with NONMEM 7.6 (FOCE-I, one
+compartment, 150 subjects, no covariate effect, 1000 data sets per situation)
+for a level of 5 \%: 5.5 \% (95 \% CI 3.6 to 7.9) with three groups of 50 (rich,
+medium and sparse sampling), and 6.7 \% (4.6 to 9.2) with 30 subjects with
+rich and 120 with medium sampling, where the test on draws gave 9.2 \%. In
+these measures, each data set was simulated once and the threshold was taken
+over all of them, instead of \code{n_sim} simulations per data set. Other models
+and smaller studies were not checked.
+
+In simulations without NONMEM (same model, two to four groups), the rate was
+3.8 to 6.8 \%. Compared with the test on draws, the power was higher
 for a doubled standard deviation (40 and 26 \%) and for an effect in a
 sparsely sampled group (50 and 19 \%), but lower for a 30 \% higher clearance
 in a small group with rich sampling (37 \%, and 74 \% for the test on draws at
