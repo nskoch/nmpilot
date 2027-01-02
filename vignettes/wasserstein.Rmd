@@ -111,6 +111,22 @@ sampling (about 9 % of false positives for 5 %, checked with NONMEM): a warning
 is then given, and p < 0.01 should be required. For a continuous covariate, use
 a quadratic or spline regression of the estimated ETA on the covariate.
 
+The comparison can also be tested by simulation of the base model. NONMEM
+simulates the study without covariate effect, with the same subjects and
+sampling times, and estimates the model again; `W` is compared with its values
+in these data sets. This also corrects the bias of the estimation method with
+sparse data, at the cost of about `n_sim` estimations.
+
+```{r sims, eval = FALSE}
+ctl <- nm_wasserstein_sim_ctl("C:/study/base.reg", n_sim = 99, n_files = 6)
+nm_run(basename(ctl), nmfe_path = "C:/nm760/run/nmfe76.bat",
+       analysis_dir = "C:/study", n_cores = 6)
+nm_wasserstein("C:/study/base.reg", covariates = "STUDY", sims = TRUE)
+```
+
+Here `W` is in standard deviations of the ETA. Check the base model first: the
+test assumes that it is right apart from the covariate.
+
 ## Inputs
 
 `runs` takes run directories of any name (`run1.reg`, `run1.nm7`, `run1/`) or

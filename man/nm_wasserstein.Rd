@@ -16,7 +16,8 @@ nm_wasserstein(
   max_levels = 5L,
   continuous = c("extremes", "pairwise"),
   max_shrink_diff = 10,
-  draws = FALSE
+  draws = FALSE,
+  sims = NULL
 )
 
 \method{print}{nm_wasserstein}(x, ...)
@@ -65,6 +66,12 @@ NONMEM wrote in the \code{.ets} file of each run, instead of the estimated ETA
 (default \code{FALSE}). Categorical covariates only. See the section on the
 correction by draws and \code{\link[=nm_eta_draws_ctl]{nm_eta_draws_ctl()}}.}
 
+\item{sims}{\code{TRUE}, or the directories of the runs of
+\code{\link[=nm_wasserstein_sim_ctl]{nm_wasserstein_sim_ctl()}}: \code{W} is compared with its values in data sets
+simulated by the base model, instead of permutations (default \code{NULL}: no).
+With \code{TRUE}, the runs \verb{<run>_wsim*} beside each run are used. Categorical
+covariates only. See the section on the test by simulation.}
+
 \item{x}{An \code{nm_wasserstein} object.}
 
 \item{...}{Ignored.}
@@ -87,13 +94,18 @@ three levels or more), otherwise \code{NULL}: \code{run}, \code{covariate},
 Bonferroni correction), and the lowest and highest eta-shrinkage of
 the groups, \code{shrink_min} and \code{shrink_max}. With \code{draws = TRUE}, \code{W},
 \code{p_W}, \code{W_sum} and \code{p_W_global} come from the draws; the t-test,
-the shrinkage and \code{r2w} always come from the estimated ETA.}
+the shrinkage and \code{r2w} always come from the estimated ETA. With
+\code{sims}, \code{W} and \code{W_sum} come from the standardized ETA and the
+p-values from the simulated data sets.}
+\item{\code{sims}}{with \code{sims}, the \code{W} of each simulated data set: \code{run},
+\code{covariate}, \code{comparison} (\code{"global"} for \code{W_sum}), \code{data_set}, \code{W};
+otherwise \code{NULL}.}
 \item{\code{r2w}}{one row per run: \code{run}, \code{eta}, \code{n}, \code{W_to_zero}, \code{R2W}
 (\code{1 - W_to_zero / W_to_zero[ref]}), \code{omega} and \code{shrinkage_pct}
 (eta-shrinkage \code{1 - sd(EBE)/sqrt(omega)}, when the \code{.ext} is found).
 A large difference in shrinkage between runs can make the ETA
 distribution narrower without any real gain.}
-\item{\code{data}}{the EBE (or the draws) merged with the comparison groups (long format),
+\item{\code{data}}{the EBE (or the draws, or the standardized ETA) merged with the comparison groups (long format),
 used by \code{\link[=plot.nm_wasserstein]{plot.nm_wasserstein()}}.}
 \item{\code{settings}}{the arguments used.}
 }
@@ -167,6 +179,41 @@ covariate kept its level with unequal sampling in the same simulations, with
 a power at least close to that of the corrected test.
 }
 
+\section{Test by simulation (\code{sims})}{
+
+Part of the false positives comes from the estimation method: FOCE-I is
+slightly biased with few samples per subject, and groups with different
+sampling then differ without any covariate effect. The test by simulation
+compares the study with data sets simulated by the base model, with the same
+subjects and sampling times, and estimated in the same way: the shrinkage
+and the bias are the same on both sides. Write the control streams with
+\code{\link[=nm_wasserstein_sim_ctl]{nm_wasserstein_sim_ctl()}}, run them with \code{\link[=nm_run]{nm_run()}}, then call
+\code{nm_wasserstein()} on the base run with \code{sims = TRUE}.
+
+\code{W} is computed on the standardized ETA, \code{ETA / sqrt(OMEGA - ETC)}, whose
+expected standard deviation is 1 for every subject; it is thus in standard
+deviations and cannot be compared with the \code{W} of the other tests.
+
+The false positive rate was measured with NONMEM 7.6 (FOCE-I, one
+compartment, 150 subjects, no covariate effect, 1000 data sets per situation)
+for a level of 5 \%: 5.5 \% (95 \% CI 3.6 to 7.9) with three groups of 50 (rich,
+medium and sparse sampling), and 6.7 \% (4.6 to 9.2) with 30 subjects with
+rich and 120 with medium sampling, where the test on draws gave 9.2 \%. In
+these measures, each data set was simulated once and the threshold was taken
+over all of them, instead of \code{n_sim} simulations per data set. Other models
+and smaller studies were not checked.
+
+In simulations without NONMEM (same model, two to four groups), the rate was
+3.8 to 6.8 \%. Compared with the test on draws, the power was higher
+for a doubled standard deviation (40 and 26 \%) and for an effect in a
+sparsely sampled group (50 and 19 \%), but lower for a 30 \% higher clearance
+in a small group with rich sampling (37 \%, and 74 \% for the test on draws at
+p < 0.01).
+
+The test assumes that the base model is right apart from the covariate: check
+it first (goodness of fit, VPC).
+}
+
 \examples{
 \dontrun{
 w <- nm_wasserstein(
@@ -188,6 +235,12 @@ wp$tests
 ctl <- nm_eta_draws_ctl("C:/study/base.reg")      # writes base_ets.ctl
 nm_run(basename(ctl), nmfe_path = "C:/nm760/run/nmfe76.bat", analysis_dir = "C:/study")
 nm_wasserstein("C:/study/base_ets.reg", covariates = "STUDY", draws = TRUE)
+
+# The same comparison, tested by simulation of the base model (99 data sets)
+ctl <- nm_wasserstein_sim_ctl("C:/study/base.reg", n_sim = 99, n_files = 6)
+nm_run(basename(ctl), nmfe_path = "C:/nm760/run/nmfe76.bat",
+       analysis_dir = "C:/study", n_cores = 6)
+nm_wasserstein("C:/study/base.reg", covariates = "STUDY", sims = TRUE)
 }
 }
 \references{
@@ -201,5 +254,6 @@ random sampling from conditional distributions. \emph{Pharm Res.}
 2016;33:2979-2988. \doi{10.1007/s11095-016-2020-3}
 }
 \seealso{
-\code{\link[=nm_eta_draws_ctl]{nm_eta_draws_ctl()}}, \code{\link[=nm_identify_parameters]{nm_identify_parameters()}}, \code{\link[=nm_compare]{nm_compare()}}
+\code{\link[=nm_eta_draws_ctl]{nm_eta_draws_ctl()}}, \code{\link[=nm_wasserstein_sim_ctl]{nm_wasserstein_sim_ctl()}},
+\code{\link[=nm_identify_parameters]{nm_identify_parameters()}}, \code{\link[=nm_compare]{nm_compare()}}
 }

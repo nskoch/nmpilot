@@ -65,6 +65,7 @@ reference:
   - nm_optimize_base
   - nm_wasserstein
   - nm_eta_draws_ctl
+  - nm_wasserstein_sim_ctl
   - plot.nm_wasserstein
 - title: "8. Model validation"
   contents:
