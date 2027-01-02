@@ -23,7 +23,7 @@ one of a reference run."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">nmpilot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.5.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -79,7 +79,8 @@ one of a reference run.</p>
 <span>  seed <span class="op">=</span> <span class="fl">2025L</span>,</span>
 <span>  max_levels <span class="op">=</span> <span class="fl">5L</span>,</span>
 <span>  continuous <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"extremes"</span>, <span class="st">"pairwise"</span><span class="op">)</span>,</span>
-<span>  max_shrink_diff <span class="op">=</span> <span class="fl">10</span></span>
+<span>  max_shrink_diff <span class="op">=</span> <span class="fl">10</span>,</span>
+<span>  draws <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'nm_wasserstein'</span></span>
@@ -148,6 +149,13 @@ compared groups, in percentage points (default 10); above it, a warning
 is given. See the section on unequal shrinkage. <code>Inf</code> turns it off.</p></dd>
 
 
+<dt id="arg-draws">draws<a class="anchor" aria-label="anchor" href="#arg-draws"></a></dt>
+<dd><p>If <code>TRUE</code>, <code>W</code> is tested on the random draws of the ETA that
+NONMEM wrote in the <code>.ets</code> file of each run, instead of the estimated ETA
+(default <code>FALSE</code>). Categorical covariates only. See the section on the
+correction by draws and <code><a href="nm_eta_draws_ctl.html">nm_eta_draws_ctl()</a></code>.</p></dd>
+
+
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
 <dd><p>An <code>nm_wasserstein</code> object.</p></dd>
 
@@ -174,7 +182,9 @@ three levels or more), otherwise <code>NULL</code>: <code>run</code>, <code>cova
 <code>n_groups</code>, <code>n</code>, <code>W_sum</code> (sum of <code>W</code> over all the pairs of groups),
 <code>p_W_global</code> (a single permutation test of this sum, which needs no
 Bonferroni correction), and the lowest and highest eta-shrinkage of
-the groups, <code>shrink_min</code> and <code>shrink_max</code>.</p></dd>
+the groups, <code>shrink_min</code> and <code>shrink_max</code>. With <code>draws = TRUE</code>, <code>W</code>,
+<code>p_W</code>, <code>W_sum</code> and <code>p_W_global</code> come from the draws; the t-test,
+the shrinkage and <code>r2w</code> always come from the estimated ETA.</p></dd>
 
 <dt><code>r2w</code></dt>
 <dd><p>one row per run: <code>run</code>, <code>eta</code>, <code>n</code>, <code>W_to_zero</code>, <code>R2W</code>
@@ -184,7 +194,7 @@ A large difference in shrinkage between runs can make the ETA
 distribution narrower without any real gain.</p></dd>
 
 <dt><code>data</code></dt>
-<dd><p>the EBE merged with the comparison groups (long format),
+<dd><p>the EBE (or the draws) merged with the comparison groups (long format),
 used by <code><a href="plot.nm_wasserstein.html">plot.nm_wasserstein()</a></code>.</p></dd>
 
 <dt><code>settings</code></dt>
@@ -213,15 +223,54 @@ exceeded by chance. A warning calls for caution; it does not correct the
 p-value.</p>
     </div>
     <div class="section level2">
+    <h2 id="correction-by-draws-draws-true-">Correction by draws (<code>draws = TRUE</code>)<a class="anchor" aria-label="anchor" href="#correction-by-draws-draws-true-"></a></h2>
+
+
+<p>For groups of subjects (sex, study, centre...) whose sampling differs, the
+test can be done on random draws of the ETA from the conditional
+distribution of each subject, instead of the estimated ETA. A subject with
+little information gets dispersed draws, so that the groups have comparable
+distributions when the covariate has no effect (Lavielle and Ribba, 2016).
+NONMEM makes the draws: write the control stream with
+<code><a href="nm_eta_draws_ctl.html">nm_eta_draws_ctl()</a></code>, run it with <code><a href="nm_run.html">nm_run()</a></code>, and give that run to
+<code>nm_wasserstein()</code>. <code>W</code> is then the mean of the distances of the draws, and
+the subjects are permuted with all their draws.</p>
+<p>In simulations without covariate effect (one compartment, oral dose, two
+groups, 50 or 150 subjects, 1000 data sets per situation, NONMEM 7.6), the
+false positive rate was 42 to 100 % with the estimated ETA and 0.4 to 2.9 %
+with the draws, for a level of 5 %. With three groups of 50 subjects (rich,
+medium and sparse sampling, 500 data sets, NONMEM 7.6), it was 99.8 % and
+2.4 % (global test). In further simulations without NONMEM, it was 0.7 to
+4.5 % with three or four groups, and 0 to 3.8 % with two groups of unequal
+sizes (80/20 %), rich and sparse.</p>
+<p>The test on draws is not valid at the 5 % level when the smaller group has
+the richer sampling: with 30 subjects with rich sampling and 120 with medium
+sampling (1000 data sets, NONMEM 7.6), the false positive rate was 9.2 %
+(95 % confidence interval 7.6 to 11.2 %). A warning is given when the
+smaller of two groups (less than a third of their subjects) has the lower
+shrinkage, by more than <code>max_shrink_diff</code> points. In that case, require
+p &lt; 0.01: 3.7 % of the data sets without effect were below this limit.</p>
+<p>The draws cannot restore information
+that the data do not hold: with very sparse sampling in one group, the test
+has little power.</p>
+<p>The correction is limited to categorical covariates. For a continuous
+covariate, a quadratic or spline regression of the estimated ETA on the
+covariate kept its level with unequal sampling in the same simulations, with
+a power at least close to that of the corrected test.</p>
+    </div>
+    <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Simon N, Hulot JS, von Fabeck K. Distribution-based covariate
 assessment using Wasserstein distance in population pharmacokinetic
 models. <em>Front Pharmacol.</em> 2026;17:1804989.
 <a href="https://doi.org/10.3389/fphar.2026.1804989" class="external-link">doi:10.3389/fphar.2026.1804989</a></p>
+<p>Lavielle M, Ribba B. Enhanced method for diagnosing pharmacometric models:
+random sampling from conditional distributions. <em>Pharm Res.</em>
+2016;33:2979-2988. <a href="https://doi.org/10.1007/s11095-016-2020-3" class="external-link">doi:10.1007/s11095-016-2020-3</a></p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="nm_identify_parameters.html">nm_identify_parameters()</a></code>, <code><a href="nm_compare.html">nm_compare()</a></code></p></div>
+    <div class="dont-index"><p><code><a href="nm_eta_draws_ctl.html">nm_eta_draws_ctl()</a></code>, <code><a href="nm_identify_parameters.html">nm_identify_parameters()</a></code>, <code><a href="nm_compare.html">nm_compare()</a></code></p></div>
     </div>
 
     <div class="section level2">
@@ -241,6 +290,11 @@ models. <em>Front Pharmacol.</em> 2026;17:1804989.
 <span class="r-in"><span><span class="va">wp</span> <span class="op">&lt;-</span> <span class="fu">nm_wasserstein</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>BASE <span class="op">=</span> <span class="st">"base.reg"</span>, FINAL <span class="op">=</span> <span class="st">"final.reg"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                     covariates <span class="op">=</span> <span class="st">"CLCR"</span>, eta <span class="op">=</span> <span class="st">"CL"</span>, continuous <span class="op">=</span> <span class="st">"pairwise"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">wp</span><span class="op">$</span><span class="va">tests</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Two studies with different sampling: test on draws made by NONMEM</span></span></span>
+<span class="r-in"><span><span class="va">ctl</span> <span class="op">&lt;-</span> <span class="fu"><a href="nm_eta_draws_ctl.html">nm_eta_draws_ctl</a></span><span class="op">(</span><span class="st">"C:/study/base.reg"</span><span class="op">)</span>      <span class="co"># writes base_ets.ctl</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="nm_run.html">nm_run</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="va">ctl</span><span class="op">)</span>, nmfe_path <span class="op">=</span> <span class="st">"C:/nm760/run/nmfe76.bat"</span>, analysis_dir <span class="op">=</span> <span class="st">"C:/study"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">nm_wasserstein</span><span class="op">(</span><span class="st">"C:/study/base_ets.reg"</span>, covariates <span class="op">=</span> <span class="st">"STUDY"</span>, draws <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nmpilot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.5.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -38,6 +38,11 @@
       <small>Source: <a href="https://github.com/nskoch/nmpilot/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="nmpilot-development-version">nmpilot (development version)<a class="anchor" aria-label="anchor" href="#nmpilot-development-version"></a></h2>
+<ul><li><p><code><a href="../reference/nm_wasserstein.html">nm_wasserstein()</a></code>: new argument <code>draws</code>. With <code>draws = TRUE</code>, groups of subjects (categorical covariate, two levels or more) are compared on random draws of the ETA from the conditional distribution of each subject, made by NONMEM, instead of the estimated ETA. This corrects the false positives due to an unequal eta-shrinkage between the groups (e.g. rich and sparse sampling): <code>W</code> is averaged over the draws, and the subjects are permuted with all their draws. The results with <code>draws = FALSE</code> (default) are unchanged; the warning on unequal shrinkage now names this solution. With <code>draws = TRUE</code>, a warning is given when the smaller group has the lower shrinkage: the false positive rate is then about 9 % for a level of 5 %, and p &lt; 0.01 should be required.</p></li>
+<li><p><code><a href="../reference/nm_eta_draws_ctl.html">nm_eta_draws_ctl()</a></code>: new function, writes the control stream of the draws (two <code>METHOD=SAEM EONLY=1</code> steps after the estimation, <code>ETASAMPLES=1</code>, NONMEM 7.4 or later), to be run with <code><a href="../reference/nm_run.html">nm_run()</a></code>.</p></li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.9.5" id="nmpilot-095">nmpilot 0.9.5<a class="anchor" aria-label="anchor" href="#nmpilot-095"></a></h2>
 <ul><li><p><code><a href="../reference/nm_write_ctl.html">nm_write_ctl()</a></code>: a small initial variance is no longer rounded to 0. The variances of <code>$OMEGA</code> and <code>$SIGMA</code> were written with 3 decimals, so that an additive variance of 0.000377, for example, gave <code>$SIGMA 0</code>, which NM-TRAN refuses without <code>FIX</code>. They now keep 3 significant digits when 3 decimals would change them by more than 5 %; the other values are written as before.</p></li>

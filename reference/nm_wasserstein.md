@@ -23,7 +23,8 @@ nm_wasserstein(
   seed = 2025L,
   max_levels = 5L,
   continuous = c("extremes", "pairwise"),
-  max_shrink_diff = 10
+  max_shrink_diff = 10,
+  draws = FALSE
 )
 
 # S3 method for class 'nm_wasserstein'
@@ -91,6 +92,14 @@ print(x, ...)
   percentage points (default 10); above it, a warning is given. See the
   section on unequal shrinkage. `Inf` turns it off.
 
+- draws:
+
+  If `TRUE`, `W` is tested on the random draws of the ETA that NONMEM
+  wrote in the `.ets` file of each run, instead of the estimated ETA
+  (default `FALSE`). Categorical covariates only. See the section on the
+  correction by draws and
+  [`nm_eta_draws_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_eta_draws_ctl.md).
+
 - x:
 
   An `nm_wasserstein` object.
@@ -120,7 +129,9 @@ An object of class `nm_wasserstein`, a list with:
   (sum of `W` over all the pairs of groups), `p_W_global` (a single
   permutation test of this sum, which needs no Bonferroni correction),
   and the lowest and highest eta-shrinkage of the groups, `shrink_min`
-  and `shrink_max`.
+  and `shrink_max`. With `draws = TRUE`, `W`, `p_W`, `W_sum` and
+  `p_W_global` come from the draws; the t-test, the shrinkage and `r2w`
+  always come from the estimated ETA.
 
 - `r2w`:
 
@@ -132,7 +143,8 @@ An object of class `nm_wasserstein`, a list with:
 
 - `data`:
 
-  the EBE merged with the comparison groups (long format), used by
+  the EBE (or the draws) merged with the comparison groups (long
+  format), used by
   [`plot.nm_wasserstein()`](https://nskoch.github.io/nmpilot/reference/plot.nm_wasserstein.md).
 
 - `settings`:
@@ -158,6 +170,47 @@ guarantee. With few subjects per quartile and sparse sampling, the limit
 can also be exceeded by chance. A warning calls for caution; it does not
 correct the p-value.
 
+## Correction by draws (`draws = TRUE`)
+
+For groups of subjects (sex, study, centre...) whose sampling differs,
+the test can be done on random draws of the ETA from the conditional
+distribution of each subject, instead of the estimated ETA. A subject
+with little information gets dispersed draws, so that the groups have
+comparable distributions when the covariate has no effect (Lavielle and
+Ribba, 2016). NONMEM makes the draws: write the control stream with
+[`nm_eta_draws_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_eta_draws_ctl.md),
+run it with
+[`nm_run()`](https://nskoch.github.io/nmpilot/reference/nm_run.md), and
+give that run to `nm_wasserstein()`. `W` is then the mean of the
+distances of the draws, and the subjects are permuted with all their
+draws.
+
+In simulations without covariate effect (one compartment, oral dose, two
+groups, 50 or 150 subjects, 1000 data sets per situation, NONMEM 7.6),
+the false positive rate was 42 to 100 % with the estimated ETA and 0.4
+to 2.9 % with the draws, for a level of 5 %. With three groups of 50
+subjects (rich, medium and sparse sampling, 500 data sets, NONMEM 7.6),
+it was 99.8 % and 2.4 % (global test). In further simulations without
+NONMEM, it was 0.7 to 4.5 % with three or four groups, and 0 to 3.8 %
+with two groups of unequal sizes (80/20 %), rich and sparse.
+
+The test on draws is not valid at the 5 % level when the smaller group
+has the richer sampling: with 30 subjects with rich sampling and 120
+with medium sampling (1000 data sets, NONMEM 7.6), the false positive
+rate was 9.2 % (95 % confidence interval 7.6 to 11.2 %). A warning is
+given when the smaller of two groups (less than a third of their
+subjects) has the lower shrinkage, by more than `max_shrink_diff`
+points. In that case, require p \< 0.01: 3.7 % of the data sets without
+effect were below this limit.
+
+The draws cannot restore information that the data do not hold: with
+very sparse sampling in one group, the test has little power.
+
+The correction is limited to categorical covariates. For a continuous
+covariate, a quadratic or spline regression of the estimated ETA on the
+covariate kept its level with unequal sampling in the same simulations,
+with a power at least close to that of the corrected test.
+
 ## References
 
 Simon N, Hulot JS, von Fabeck K. Distribution-based covariate assessment
@@ -165,8 +218,14 @@ using Wasserstein distance in population pharmacokinetic models. *Front
 Pharmacol.* 2026;17:1804989.
 [doi:10.3389/fphar.2026.1804989](https://doi.org/10.3389/fphar.2026.1804989)
 
+Lavielle M, Ribba B. Enhanced method for diagnosing pharmacometric
+models: random sampling from conditional distributions. *Pharm Res.*
+2016;33:2979-2988.
+[doi:10.1007/s11095-016-2020-3](https://doi.org/10.1007/s11095-016-2020-3)
+
 ## See also
 
+[`nm_eta_draws_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_eta_draws_ctl.md),
 [`nm_identify_parameters()`](https://nskoch.github.io/nmpilot/reference/nm_identify_parameters.md),
 [`nm_compare()`](https://nskoch.github.io/nmpilot/reference/nm_compare.md)
 
@@ -188,5 +247,10 @@ plot(w, type = "r2w")  # Wasserstein-based R2
 wp <- nm_wasserstein(c(BASE = "base.reg", FINAL = "final.reg"),
                      covariates = "CLCR", eta = "CL", continuous = "pairwise")
 wp$tests
+
+# Two studies with different sampling: test on draws made by NONMEM
+ctl <- nm_eta_draws_ctl("C:/study/base.reg")      # writes base_ets.ctl
+nm_run(basename(ctl), nmfe_path = "C:/nm760/run/nmfe76.bat", analysis_dir = "C:/study")
+nm_wasserstein("C:/study/base_ets.reg", covariates = "STUDY", draws = TRUE)
 } # }
 ```

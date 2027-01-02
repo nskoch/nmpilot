@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nmpilot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.5.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -174,6 +174,28 @@ effect.</p>
 <span><span class="co">#&gt; 2  BASE      GENO     1 vs 0 0.0004997501 1.401625 1.962743</span></span>
 <span><span class="co">#&gt; 3 FINAL        WT   Q4 vs Q1 0.3948025987 4.382681 2.896270</span></span>
 <span><span class="co">#&gt; 4 FINAL      GENO     1 vs 0 0.8865567216 2.837200 3.870865</span></span></code></pre></div>
+<div class="section level3">
+<h3 id="comparing-groups-with-unequal-shrinkage">Comparing groups with unequal shrinkage<a class="anchor" aria-label="anchor" href="#comparing-groups-with-unequal-shrinkage"></a>
+</h3>
+<p>For groups of subjects (sex, study, centre…), the test can be done on
+random draws of the ETA from the conditional distribution of each
+subject, which NONMEM makes at the final estimates. Subjects with little
+information get dispersed draws, and the groups are comparable again
+when the covariate has no effect (Lavielle and Ribba, 2016).</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">ctl</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/nm_eta_draws_ctl.html">nm_eta_draws_ctl</a></span><span class="op">(</span><span class="st">"C:/study/base.reg"</span><span class="op">)</span>       <span class="co"># writes C:/study/base_ets.ctl</span></span>
+<span><span class="fu"><a href="../reference/nm_run.html">nm_run</a></span><span class="op">(</span><span class="st">"base_ets.ctl"</span>, nmfe_path <span class="op">=</span> <span class="st">"C:/nm760/run/nmfe76.bat"</span>, analysis_dir <span class="op">=</span> <span class="st">"C:/study"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/nm_wasserstein.html">nm_wasserstein</a></span><span class="op">(</span><span class="st">"C:/study/base_ets.reg"</span>, covariates <span class="op">=</span> <span class="st">"STUDY"</span>, draws <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<p><code>W</code> is computed for each draw and averaged, and the
+subjects are permuted with all their draws. With sparse data, the test
+has little power: the draws cannot restore information that the data do
+not hold. In simulations, the test kept its level with two to four
+groups, except when the smaller group had the richer sampling (about 9 %
+of false positives for 5 %, checked with NONMEM): a warning is then
+given, and p &lt; 0.01 should be required. For a continuous covariate,
+use a quadratic or spline regression of the estimated ETA on the
+covariate.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="inputs">Inputs<a class="anchor" aria-label="anchor" href="#inputs"></a>

@@ -128,6 +128,9 @@ Model selection & comparison
   : Distribution-based covariate assessment with the Wasserstein
   distance
 
+- [`nm_eta_draws_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_eta_draws_ctl.md)
+  : Control stream that makes NONMEM draw the ETA of each subject
+
 - [`plot(`*`<nm_wasserstein>`*`)`](https://nskoch.github.io/nmpilot/reference/plot.nm_wasserstein.md)
   :
 

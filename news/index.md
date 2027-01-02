@@ -1,5 +1,27 @@
 # Changelog
 
+## nmpilot (development version)
+
+- [`nm_wasserstein()`](https://nskoch.github.io/nmpilot/reference/nm_wasserstein.md):
+  new argument `draws`. With `draws = TRUE`, groups of subjects
+  (categorical covariate, two levels or more) are compared on random
+  draws of the ETA from the conditional distribution of each subject,
+  made by NONMEM, instead of the estimated ETA. This corrects the false
+  positives due to an unequal eta-shrinkage between the groups
+  (e.g. rich and sparse sampling): `W` is averaged over the draws, and
+  the subjects are permuted with all their draws. The results with
+  `draws = FALSE` (default) are unchanged; the warning on unequal
+  shrinkage now names this solution. With `draws = TRUE`, a warning is
+  given when the smaller group has the lower shrinkage: the false
+  positive rate is then about 9 % for a level of 5 %, and p \< 0.01
+  should be required.
+
+- [`nm_eta_draws_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_eta_draws_ctl.md):
+  new function, writes the control stream of the draws (two
+  `METHOD=SAEM EONLY=1` steps after the estimation, `ETASAMPLES=1`,
+  NONMEM 7.4 or later), to be run with
+  [`nm_run()`](https://nskoch.github.io/nmpilot/reference/nm_run.md).
+
 ## nmpilot 0.9.5
 
 - [`nm_write_ctl()`](https://nskoch.github.io/nmpilot/reference/nm_write_ctl.md):

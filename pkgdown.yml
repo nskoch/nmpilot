@@ -4,7 +4,7 @@ pkgdown_sha: ~
 articles:
   nmpilot: nmpilot.html
   wasserstein: wasserstein.html
-last_built: 2027-01-01T12:05Z
+last_built: 2027-01-02T07:07Z
 urls:
   reference: https://nskoch.github.io/nmpilot/reference
   article: https://nskoch.github.io/nmpilot/articles
