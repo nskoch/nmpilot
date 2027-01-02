@@ -80,7 +80,8 @@ one of a reference run.</p>
 <span>  max_levels <span class="op">=</span> <span class="fl">5L</span>,</span>
 <span>  continuous <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"extremes"</span>, <span class="st">"pairwise"</span><span class="op">)</span>,</span>
 <span>  max_shrink_diff <span class="op">=</span> <span class="fl">10</span>,</span>
-<span>  draws <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  draws <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  sims <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'nm_wasserstein'</span></span>
@@ -156,6 +157,14 @@ NONMEM wrote in the <code>.ets</code> file of each run, instead of the estimated
 correction by draws and <code><a href="nm_eta_draws_ctl.html">nm_eta_draws_ctl()</a></code>.</p></dd>
 
 
+<dt id="arg-sims">sims<a class="anchor" aria-label="anchor" href="#arg-sims"></a></dt>
+<dd><p><code>TRUE</code>, or the directories of the runs of
+<code><a href="nm_wasserstein_sim_ctl.html">nm_wasserstein_sim_ctl()</a></code>: <code>W</code> is compared with its values in data sets
+simulated by the base model, instead of permutations (default <code>NULL</code>: no).
+With <code>TRUE</code>, the runs <code>&lt;run&gt;_wsim*</code> beside each run are used. Categorical
+covariates only. See the section on the test by simulation.</p></dd>
+
+
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
 <dd><p>An <code>nm_wasserstein</code> object.</p></dd>
 
@@ -184,7 +193,14 @@ three levels or more), otherwise <code>NULL</code>: <code>run</code>, <code>cova
 Bonferroni correction), and the lowest and highest eta-shrinkage of
 the groups, <code>shrink_min</code> and <code>shrink_max</code>. With <code>draws = TRUE</code>, <code>W</code>,
 <code>p_W</code>, <code>W_sum</code> and <code>p_W_global</code> come from the draws; the t-test,
-the shrinkage and <code>r2w</code> always come from the estimated ETA.</p></dd>
+the shrinkage and <code>r2w</code> always come from the estimated ETA. With
+<code>sims</code>, <code>W</code> and <code>W_sum</code> come from the standardized ETA and the
+p-values from the simulated data sets.</p></dd>
+
+<dt><code>sims</code></dt>
+<dd><p>with <code>sims</code>, the <code>W</code> of each simulated data set: <code>run</code>,
+<code>covariate</code>, <code>comparison</code> (<code>"global"</code> for <code>W_sum</code>), <code>data_set</code>, <code>W</code>;
+otherwise <code>NULL</code>.</p></dd>
 
 <dt><code>r2w</code></dt>
 <dd><p>one row per run: <code>run</code>, <code>eta</code>, <code>n</code>, <code>W_to_zero</code>, <code>R2W</code>
@@ -194,7 +210,7 @@ A large difference in shrinkage between runs can make the ETA
 distribution narrower without any real gain.</p></dd>
 
 <dt><code>data</code></dt>
-<dd><p>the EBE (or the draws) merged with the comparison groups (long format),
+<dd><p>the EBE (or the draws, or the standardized ETA) merged with the comparison groups (long format),
 used by <code><a href="plot.nm_wasserstein.html">plot.nm_wasserstein()</a></code>.</p></dd>
 
 <dt><code>settings</code></dt>
@@ -259,6 +275,38 @@ covariate kept its level with unequal sampling in the same simulations, with
 a power at least close to that of the corrected test.</p>
     </div>
     <div class="section level2">
+    <h2 id="test-by-simulation-sims-">Test by simulation (<code>sims</code>)<a class="anchor" aria-label="anchor" href="#test-by-simulation-sims-"></a></h2>
+
+
+<p>Part of the false positives comes from the estimation method: FOCE-I is
+slightly biased with few samples per subject, and groups with different
+sampling then differ without any covariate effect. The test by simulation
+compares the study with data sets simulated by the base model, with the same
+subjects and sampling times, and estimated in the same way: the shrinkage
+and the bias are the same on both sides. Write the control streams with
+<code><a href="nm_wasserstein_sim_ctl.html">nm_wasserstein_sim_ctl()</a></code>, run them with <code><a href="nm_run.html">nm_run()</a></code>, then call
+<code>nm_wasserstein()</code> on the base run with <code>sims = TRUE</code>.</p>
+<p><code>W</code> is computed on the standardized ETA, <code>ETA / sqrt(OMEGA - ETC)</code>, whose
+expected standard deviation is 1 for every subject; it is thus in standard
+deviations and cannot be compared with the <code>W</code> of the other tests.</p>
+<p>The false positive rate was measured with NONMEM 7.6 (FOCE-I, one
+compartment, 150 subjects, no covariate effect, 1000 data sets per situation)
+for a level of 5 %: 5.5 % (95 % CI 3.6 to 7.9) with three groups of 50 (rich,
+medium and sparse sampling), and 6.7 % (4.6 to 9.2) with 30 subjects with
+rich and 120 with medium sampling, where the test on draws gave 9.2 %. In
+these measures, each data set was simulated once and the threshold was taken
+over all of them, instead of <code>n_sim</code> simulations per data set. Other models
+and smaller studies were not checked.</p>
+<p>In simulations without NONMEM (same model, two to four groups), the rate was
+3.8 to 6.8 %. Compared with the test on draws, the power was higher
+for a doubled standard deviation (40 and 26 %) and for an effect in a
+sparsely sampled group (50 and 19 %), but lower for a 30 % higher clearance
+in a small group with rich sampling (37 %, and 74 % for the test on draws at
+p &lt; 0.01).</p>
+<p>The test assumes that the base model is right apart from the covariate: check
+it first (goodness of fit, VPC).</p>
+    </div>
+    <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Simon N, Hulot JS, von Fabeck K. Distribution-based covariate
 assessment using Wasserstein distance in population pharmacokinetic
@@ -270,7 +318,8 @@ random sampling from conditional distributions. <em>Pharm Res.</em>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="nm_eta_draws_ctl.html">nm_eta_draws_ctl()</a></code>, <code><a href="nm_identify_parameters.html">nm_identify_parameters()</a></code>, <code><a href="nm_compare.html">nm_compare()</a></code></p></div>
+    <div class="dont-index"><p><code><a href="nm_eta_draws_ctl.html">nm_eta_draws_ctl()</a></code>, <code><a href="nm_wasserstein_sim_ctl.html">nm_wasserstein_sim_ctl()</a></code>,
+<code><a href="nm_identify_parameters.html">nm_identify_parameters()</a></code>, <code><a href="nm_compare.html">nm_compare()</a></code></p></div>
     </div>
 
     <div class="section level2">
@@ -295,6 +344,12 @@ random sampling from conditional distributions. <em>Pharm Res.</em>
 <span class="r-in"><span><span class="va">ctl</span> <span class="op">&lt;-</span> <span class="fu"><a href="nm_eta_draws_ctl.html">nm_eta_draws_ctl</a></span><span class="op">(</span><span class="st">"C:/study/base.reg"</span><span class="op">)</span>      <span class="co"># writes base_ets.ctl</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="nm_run.html">nm_run</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="va">ctl</span><span class="op">)</span>, nmfe_path <span class="op">=</span> <span class="st">"C:/nm760/run/nmfe76.bat"</span>, analysis_dir <span class="op">=</span> <span class="st">"C:/study"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">nm_wasserstein</span><span class="op">(</span><span class="st">"C:/study/base_ets.reg"</span>, covariates <span class="op">=</span> <span class="st">"STUDY"</span>, draws <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># The same comparison, tested by simulation of the base model (99 data sets)</span></span></span>
+<span class="r-in"><span><span class="va">ctl</span> <span class="op">&lt;-</span> <span class="fu"><a href="nm_wasserstein_sim_ctl.html">nm_wasserstein_sim_ctl</a></span><span class="op">(</span><span class="st">"C:/study/base.reg"</span>, n_sim <span class="op">=</span> <span class="fl">99</span>, n_files <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="nm_run.html">nm_run</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="va">ctl</span><span class="op">)</span>, nmfe_path <span class="op">=</span> <span class="st">"C:/nm760/run/nmfe76.bat"</span>,</span></span>
+<span class="r-in"><span>       analysis_dir <span class="op">=</span> <span class="st">"C:/study"</span>, n_cores <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">nm_wasserstein</span><span class="op">(</span><span class="st">"C:/study/base.reg"</span>, covariates <span class="op">=</span> <span class="st">"STUDY"</span>, sims <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

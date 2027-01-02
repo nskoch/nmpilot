@@ -195,6 +195,20 @@ of false positives for 5 %, checked with NONMEM): a warning is then
 given, and p &lt; 0.01 should be required. For a continuous covariate,
 use a quadratic or spline regression of the estimated ETA on the
 covariate.</p>
+<p>The comparison can also be tested by simulation of the base model.
+NONMEM simulates the study without covariate effect, with the same
+subjects and sampling times, and estimates the model again;
+<code>W</code> is compared with its values in these data sets. This also
+corrects the bias of the estimation method with sparse data, at the cost
+of about <code>n_sim</code> estimations.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">ctl</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/nm_wasserstein_sim_ctl.html">nm_wasserstein_sim_ctl</a></span><span class="op">(</span><span class="st">"C:/study/base.reg"</span>, n_sim <span class="op">=</span> <span class="fl">99</span>, n_files <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/nm_run.html">nm_run</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="va">ctl</span><span class="op">)</span>, nmfe_path <span class="op">=</span> <span class="st">"C:/nm760/run/nmfe76.bat"</span>,</span>
+<span>       analysis_dir <span class="op">=</span> <span class="st">"C:/study"</span>, n_cores <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/nm_wasserstein.html">nm_wasserstein</a></span><span class="op">(</span><span class="st">"C:/study/base.reg"</span>, covariates <span class="op">=</span> <span class="st">"STUDY"</span>, sims <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<p>Here <code>W</code> is in standard deviations of the ETA. Check the
+base model first: the test assumes that it is right apart from the
+covariate.</p>
 </div>
 </div>
 <div class="section level2">

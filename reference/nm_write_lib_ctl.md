@@ -277,6 +277,6 @@ ctl
 nm_write_lib_ctl("po_mixed_1cpt", file.path(d, "sim_mixed.ctl"),
                  data = file.path(d, "sim_split.csv"), theta_init = c(FR = 0.4),
                  error = "proportional", simulate = TRUE, nsub = 50)
-#> Control stream written: /tmp/Rtmpi5KXwi/libctl195038c33a58/sim_mixed.ctl
+#> Control stream written: /tmp/RtmpCSXgqS/libctl1950f9037c1/sim_mixed.ctl
 unlink(d, recursive = TRUE)
 ```
